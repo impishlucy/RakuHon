@@ -486,11 +486,17 @@
 <h2>Credits</h2>
 
 <ul>
+<li><a href="https://ggbot.itch.io/kaph-font">Kaph</a> for the font</li>
+<li><a href="https://ronneda.itch.io/cozy-ui-kit">Cozy UI Kit</a> for Icons</li>
+<li><a href="https://the-cooked-works.itch.io/softline-ui-screens-free">Soft UI Screens</a> for UI Elements</li>
+<li><a href="https://assetstore.unity.com/packages/2d/gui/icons/12-animated-loading-icons-ui-loaders-416004">Loaders</a> for animated spinners</li>
+<li><a href="https://assetstore.unity.com/packages/2d/gui/icons/ux-flat-icons-free-202525">Flat Icons</a> for more Icons</li>
+<li><a href="https://github.com/GlitchEnzo/NuGetForUnity">NuGetForUnity</a> to use AniListNet with Unity</li>
+<li><a href="https://github.com/Kareadita/AniListNet">AniListNet</a> for the Anilist API Wrapper</li>
 <li><a href="https://anilist.co/">AniList</a> for metadata and progress tracking</li>
-<li><a href="https://github.com/Kareadita/Kavita">Kavita.AniListNet</a>, a updated AniList library by the Kavita team</li>
 <li><a href="https://www.mysql.com/">MySQL</a> as the server database</li>
 <li><a href="https://www.sqlite.org/">SQLite</a> as the embedded database on the device</li>
-<li><a href="https://dotnet.microsoft.com/">.NET</a> for the server runtime and API</li>
+<li><a href="https://dotnet.microsoft.com/">.NET</a> for the API runtime</li>
 <li><a href="https://unity.com/">Unity</a> as the client engine</li>
 </ul>
 
