@@ -178,7 +178,6 @@
 <li>Copy the <code>.env.example</code> to <code>.env</code> and edit the file so it's pointing at your manga folder.</li>
 <li><code>chmod +x installer.sh</code></li>
 <li><code>sudo ./installer.sh</code> <sub>*The script needs sudo to automatically install needed programs / runtimes.</sub></li>
-<li><code>./RakuHon.Server</code></li>
 </ol>
 
 
