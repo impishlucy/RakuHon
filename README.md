@@ -181,12 +181,6 @@
 </ol>
 
 
-
-<p>If you do not want it running as a service, execute this afterwards:</p>
-
-
-<code>sudo systemctl stop rakuhon && sudo systemctl disable rakuhon</code>
-
 <h3>App (phone, e-reader or tablet)</h3>
 
 <ol>
@@ -194,10 +188,6 @@
 <li>Enter your server URL and log in.</li>
 </ol>
 
-<h3>Reaching it outside your LAN</h3>
-
-<p>Put a domain with a Reverse Proxy in front of the server such as nginx or caddy, pointing at <code>127.0.0.1:5000</code>.</p>
-<p><b>Do not expose port 5000 to the internet on its own.</b></p>
 
 <h2>Configuration</h2>
 
@@ -216,9 +206,14 @@
 <td><code>MANGA_PATH</code></td>
 <td>none</td>
 <td>Yes</td>
-<td>Absolute path to the folder holding your manga series. Required.</td>
+<td>Absolute path to the folder holding your manga series.</td>
 </tr>
 </table>
+
+<h3>Reaching it outside your LAN</h3>
+
+<p>Put a domain with a Reverse Proxy in front of the server such as nginx or caddy, pointing at <code>127.0.0.1:5000</code>.</p>
+<p><b>Do not expose port 5000 to the internet on its own.</b></p>
 
 <h3>Folder layout</h3>
 
