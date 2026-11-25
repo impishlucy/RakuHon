@@ -9,12 +9,14 @@
 <p><strong>A modern Manga Reader app with a self-hosted server.</strong></p>
 
 <a href="https://discord.gg/czx7XYSAs5" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat&amp;logo=discord&amp;logoColor=white" alt="Discord" height="24" /></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/CC%20BY--NC--SA%204.0-6B7280?style=flat&amp;logo=creativecommons&amp;logoColor=white" alt="License: CC BY-NC-SA 4.0" height="20" /></a>
+<a href="https://github.com/impishlucy/RakuHon/releases/latest"><img src="https://img.shields.io/github/v/release/impishlucy/RakuHon?style=flat&amp;logo=github&amp;logoColor=white&amp;label=release&amp;labelColor=1F2937&amp;color=22C55E&amp;sort=semver&amp;display_name=tag&amp;include_prereleases" alt="Latest release" height="24" /></a>
+<a href="#quickstart" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Quickstart-2e3452?style=flat&logo=cloudflarepages" alt="Quickstart" height="24" /></a>
+<br>
 <a href="https://unity.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Unity-1F1F1F?style=flat&amp;logo=unity&amp;logoColor=white" alt="Unity" height="24" /></a>
 <a href="https://dotnet.microsoft.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/.NET-512BD4?style=flat&amp;logo=dotnet&amp;logoColor=white" alt=".NET" height="24" /></a>
-<a href="https://www.litedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/LiteDB-0D9488?style=flat" alt="LiteDB" height="24" /></a>
+<a href="https://www.mysql.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MySQL-4479A1?style=flat&amp;logo=mysql&amp;logoColor=white" alt="MySQL" height="24" /></a>
+<a href="https://www.sqlite.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/SQLite-003B57?style=flat&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" height="24" /></a>
 <a href="https://anilist.co/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/AniList-02A9FF?style=flat&amp;logo=anilist&amp;logoColor=white" alt="AniList" height="24" /></a>
-<a href="https://github.com/impishlucy/RakuHon/releases/latest"><img src="https://img.shields.io/github/v/release/impishlucy/RakuHon?style=flat&amp;logo=github&amp;logoColor=white&amp;label=release&amp;labelColor=1F2937&amp;color=22C55E&amp;sort=semver&amp;display_name=tag&amp;include_prereleases" alt="Latest release" height="24" /></a>
 
 </div>
 
@@ -114,7 +116,7 @@
 <li>Configuration is a single <code>.env</code> file pointing at your manga folder.</li>
 <li>The library scans once on first start, on file changes or whenever you trigger it manually.</li>
 <li>Folder names are resolved against AniList through <code>Kavita.AniListNet</code> to fill in info.</li>
-<li>LiteDB used for Accounts (Settings, Favorites, Reading Progress) and Library information.</li>
+<li>MySQL used for Accounts (Settings, Favorites, Reading Progress) and Library information. It runs next to the server, so every device reads from the same data.</li>
 <li>Multiple users with JWT login and optional two-factor authentication.</li>
 <li>A REST API serves metadata, CBZ files and progress sync.</li>
 <li>The server can push your read progress to your AniList account through <code>Kavita.AniListNet</code>.</li>
@@ -127,7 +129,7 @@
 <li>Library page with search, filters, sorting, favourites and collections.</li>
 <li>Continue reading plus read and unread state, so you know where you stopped, even if offline.</li>
 <li>Local Library info with latest received AniList metadata and the chapter list.</li>
-<li>LiteDB used for keeping track of Reading Progress locally to update the Server later, even if currently offline.</li>
+<li>SQLite used for keeping track of Reading Progress locally to update the Server later, even if currently offline. It is a single embedded file on the device, so there is no extra database to run.</li>
 <li>Reader with right-to-left manga direction, vertical webtoon scroll, double-page spreads on tablets, fit width, original size, zoom and pan, and page jumping.</li>
 <li>Two interface modes: Modern for phones and tablets, and a high contrast black and white one for e-readers.</li>
 <li>The client holds at 0 fps until something actually changes, to have near 0 Battery usage.</li>
@@ -156,31 +158,6 @@
 
 <h2>How it works</h2>
 
-```mermaid
-flowchart LR
-    FILES["Your manga folder<br/>Series/chapter.cbz"]
-
-    subgraph SERVER["RakuHon Server, .NET 10, Linux x64"]
-        WATCH["Folder scanner<br/>and FileSystemWatcher"]
-        DB[("LiteDB<br/>library, users, progress")]
-        API["REST API<br/>JWT, optional 2FA<br/>port 5000"]
-        WATCH --> DB
-        DB <--> API
-    end
-
-    subgraph CLIENT["RakuHon App, Unity"]
-        CACHE[("Rolling CBZ cache<br/>and local progress")]
-        UI["Library and reader<br/>Modern or E-Ink mode"]
-        CACHE <--> UI
-    end
-
-    ANILIST["AniList"]
-
-    FILES --> WATCH
-    API <-->|"metadata and read progress"| ANILIST
-    API <-->|"CBZ files, metadata, progress"| CACHE
-```
-
 <ol>
 <li>You drop CBZ files into your manga folder, one subfolder per series.</li>
 <li>The server scans on first start and watches the folder afterwards, so the library keeps itself current.</li>
@@ -189,54 +166,37 @@ flowchart LR
 <li>You read while the cache refills and empties behind you. Progress goes back to the server, which can send it to AniList.</li>
 </ol>
 
-<h2>Quick start</h2>
+<h2>Quickstart</h2>
 
 <p><strong>This is the intended shape of an install, not a working guide.</strong> There are no builds yet.</p>
 
 <h3>Server (Linux x64)</h3>
 
+
 <ol>
-<li>Install the .NET 10 runtime. Microsoft has a <a href="https://learn.microsoft.com/en-us/dotnet/core/install/linux-debian?tabs=dotnet10">Linux install guide</a>.</li>
-<li>Download the server binary from the releases page and make it executable.</li>
-<li>Create a <code>.env</code> file next to it pointing at your manga folder.</li>
-<li>Run it. The server listens on port <strong>5000</strong>.</li>
+<li>Download the server zip from the releases page and extract it.</li>
+<li>Copy the <code>.env.example</code> to <code>.env</code> and edit the file so it's pointing at your manga folder.</li>
+<li><pre><code>chmod +x installer.sh</code></pre></li>
+<li><pre><code>sudo ./installer.sh</code></pre><sub>The script needs sudo to install needed programs / runtimes.</sub></li>
+<li><pre><code>./RakuHon.Server</code></pre></li>
 </ol>
 
-<pre><code>chmod +x RakuHon.Server
-./RakuHon.Server</code></pre>
+<p>If you do not want it running as a service, execute this afterwards:</p>
 
-<p>If you want it running as a service, here is an example systemd unit. It is not part of the release archive.</p>
 
-<pre><code>[Unit]
-Description=RakuHon Server
-After=network.target
+<pre><code>sudo systemctl disable rakuhon</code></pre>
 
-[Service]
-Type=simple
-User=rakuhon
-WorkingDirectory=/opt/rakuhon
-EnvironmentFile=/opt/rakuhon/.env
-ExecStart=/opt/rakuhon/RakuHon.Server
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target</code></pre>
-
-<pre><code>sudo systemctl enable --now rakuhon</code></pre>
-
-<h3>App (phone or tablet)</h3>
+<h3>App (phone, e-reader or tablet)</h3>
 
 <ol>
-<li>Install the APK on Android or the IPA on iOS.</li>
+<li>Install the APK on Android, the IPA on iOS, or open the linux binary.</li>
 <li>Enter your server URL and log in.</li>
-<li>Open a series. The first chapters get cached, then the reader opens.</li>
 </ol>
 
 <h3>Reaching it outside your LAN</h3>
 
-<p>Put a domain with TLS in front of the server using a reverse proxy such as nginx, or a containerised proxy if you prefer, pointing at <code>127.0.0.1:5000</code>. Do not expose port 5000 to the internet on its own.</p>
-
-<p>The server itself ships as a plain .NET Linux application. No Docker image is planned or needed.</p>
+<p>Put a domain with a Reverse Proxy in front of the server such as nginx or caddy, pointing at <code>127.0.0.1:5000</code>.</p>
+<p><b>Do not expose port 5000 to the internet on its own.</b></p>
 
 <h2>Configuration</h2>
 
@@ -302,7 +262,7 @@ WantedBy=multi-user.target</code></pre>
 </tr>
 <tr>
 <td><strong>Runtime</strong></td>
-<td>.NET 10</td>
+<td>.NET 10 + MySQL</td>
 <td>none</td>
 </tr>
 </table>
@@ -530,7 +490,8 @@ WantedBy=multi-user.target</code></pre>
 <ul>
 <li><a href="https://anilist.co/">AniList</a> for metadata and progress tracking</li>
 <li><a href="https://github.com/Kareadita/Kavita">Kavita.AniListNet</a>, a updated AniList library by the Kavita team</li>
-<li><a href="https://www.litedb.org/">LiteDB</a> as the embedded database</li>
+<li><a href="https://www.mysql.com/">MySQL</a> as the server database</li>
+<li><a href="https://www.sqlite.org/">SQLite</a> as the embedded database on the device</li>
 <li><a href="https://dotnet.microsoft.com/">.NET</a> for the server runtime and API</li>
 <li><a href="https://unity.com/">Unity</a> as the client engine</li>
 </ul>
