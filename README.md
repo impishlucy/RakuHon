@@ -174,17 +174,19 @@
 
 
 <ol>
-<li>Download the server zip from the releases page and extract it.</li>
+<li>Download the server zip from the <a href="https://github.com/impishlucy/RakuHon/releases/latest">releases</a> page and extract it.</li>
 <li>Copy the <code>.env.example</code> to <code>.env</code> and edit the file so it's pointing at your manga folder.</li>
-<li><pre><code>chmod +x installer.sh</code></pre></li>
-<li><pre><code>sudo ./installer.sh</code></pre><sub>The script needs sudo to install needed programs / runtimes.</sub></li>
-<li><pre><code>./RakuHon.Server</code></pre></li>
+<li><code>chmod +x installer.sh</code></li>
+<li><code>sudo ./installer.sh</code> <sub>*The script needs sudo to automatically install needed programs / runtimes.</sub></li>
+<li><code>./RakuHon.Server</code></li>
 </ol>
+
+
 
 <p>If you do not want it running as a service, execute this afterwards:</p>
 
 
-<pre><code>sudo systemctl disable rakuhon</code></pre>
+<code>sudo systemctl stop rakuhon && sudo systemctl disable rakuhon</code>
 
 <h3>App (phone, e-reader or tablet)</h3>
 
@@ -202,17 +204,19 @@
 
 <p>Configuration lives in a <code>.env</code> file next to the server binary. There is exactly one setting so far.</p>
 
-<pre><code>MANGA_PATH=/srv/manga</code></pre>
+<code>MANGA_PATH=/path/to/manga/folder</code>
 
 <table>
 <tr>
 <th align="left">Key</th>
 <th align="left">Default</th>
+<th align="left">Required</th>
 <th align="left">Description</th>
 </tr>
 <tr>
 <td><code>MANGA_PATH</code></td>
 <td>none</td>
+<td>Yes</td>
 <td>Absolute path to the folder holding your manga series. Required.</td>
 </tr>
 </table>
