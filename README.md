@@ -37,7 +37,7 @@
 
 <p>The server watches a folder of CBZ files. Add or remove something and the library updates itself.<br>Series are matched against AniList using the folder name, which is where the covers and descriptions come from.</p>
 
-<p>The app stays a few chapters ahead of you and cleans up after you. You can leave the house with no signal and keep reading,<br>and once you are back your progress goes to the server, which can pass it on to AniList.</p>
+<p>The app stays a few chapters ahead of you and cleans up after you. You can leave the house with no signal and keep reading and once you are back your progress goes to the server, which can pass it on to AniList.</p>
 
 <p>RakuHon does not include any manga and does not fetch it from anywhere. You bring the files.</p>
 
