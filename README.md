@@ -240,17 +240,17 @@
 <tr>
 <td><strong>Platform</strong></td>
 <td>Linux x64</td>
-<td>Android 8.0+, iOS 16+, Linux ARM (experimental)</td>
+<td>Android 6.0+ & iOS 16+</td>
 </tr>
 <tr>
-<td><strong>Memory</strong></td>
-<td>1 GB RAM</td>
-<td>1 GB RAM</td>
+<td><strong>Min Ram</strong></td>
+<td>~ 512 MB</td>
+<td>~ 512 MB</td>
 </tr>
 <tr>
 <td><strong>CPU</strong></td>
-<td>1 core</td>
-<td>Yes</td>
+<td>1 Core, x64</td>
+<td>1 Core, Arm</td>
 </tr>
 <tr>
 <td><strong>Storage</strong></td>
@@ -259,7 +259,7 @@
 </tr>
 <tr>
 <td><strong>Runtime</strong></td>
-<td>.NET 10 + MySQL</td>
+<td>.NET 10 & MySQL (auto installed)</td>
 <td>none</td>
 </tr>
 </table>
@@ -281,8 +281,8 @@
 </tr>
 <tr>
 <td><strong>Look</strong></td>
-<td>Full colour, modern UI</td>
-<td>High contrast, black and white</td>
+<td>Full colour, modern UI (Darkmode)</td>
+<td>High contrast, Monchrome (Lightmode)</td>
 </tr>
 <tr>
 <td><strong>Animations</strong></td>
@@ -291,8 +291,8 @@
 </tr>
 <tr>
 <td><strong>Screen updates</strong></td>
-<td>Static & 60 FPS Animations</td>
-<td>Instant Refresh</td>
+<td>Static & Animations</td>
+<td>Static & Instant Changes</td>
 </tr>
 </table>
 
