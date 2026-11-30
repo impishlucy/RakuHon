@@ -22,12 +22,17 @@
 <table>
 <tr>
 <td>
-<strong>Heavy WIP, nothing works yet.</strong> The repository is new and the code is still being written. There are no builds or releases, so treat everything below as the plan rather than a feature list.
+<strong>Info:</strong> Heavy WIP, nothing works yet. The repository is new and the code is still being written. There are no builds or releases, so treat everything below as the plan rather than a feature list.
 </td>
 </tr>
 <tr>
 <td>
-<strong>Made for e-readers, untested on them.</strong> E-Ink mode is high contrast with no animations, but I do not own the hardware, so compatibility is not guaranteed. Linux based readers will likely be rough. Reports from owners are very welcome.
+<strong>Info:</strong> This projects code is 90% Human written, tho i may use AI Coding to help with complex topics or topics im not sufficient in.
+</td>
+</tr>
+<tr>
+<td>
+<strong>Info:</strong> Made for e-readers, untested on them. E-Ink mode is high contrast with no animations, but I do not own the hardware, so compatibility is not guaranteed. Linux based readers will likely be rough. Reports from owners are very welcome.
 </td>
 </tr>
 </table>
