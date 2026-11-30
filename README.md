@@ -27,7 +27,7 @@
 </tr>
 <tr>
 <td>
-<strong>Info:</strong> The code is 90% Human written, tho i may use AI Coding to help with complex topics or topics im not sufficient in.
+<strong>Info:</strong> The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.
 </td>
 </tr>
 <tr>
