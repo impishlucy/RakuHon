@@ -32,7 +32,7 @@
 </tr>
 <tr>
 <td>
-<strong>Info:</strong> Made for e-readers, untested on them. E-Ink mode is high contrast with no animations, but I do not own the hardware, so compatibility is not guaranteed. Linux based readers will likely be rough. Reports from owners are very welcome.
+<strong>Info:</strong> Made for e-readers, untested on them. E-Ink mode is high contrast with no animations, but I do not own the hardware, so compatibility is not guaranteed. Linux based readers are not supported. Reports from owners are very welcome.
 </td>
 </tr>
 </table>
