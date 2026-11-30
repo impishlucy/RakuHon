@@ -184,6 +184,7 @@
 <h3>App (phone, e-reader or tablet)</h3>
 
 <ol>
+<li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
 <li>Install the APK on Android, the IPA on iOS, or open the linux binary.</li>
 <li>Enter your server URL and log in.</li>
 </ol>
