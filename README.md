@@ -39,7 +39,7 @@
 
 <h2>What is it?</h2>
 
-<p>It comes in two parts: a server that runs on a Linux machine at home, and an app for your phone or tablet that reads from it.</p>
+<p>It comes in two parts: a server that runs on a Linux and an app for your phone or tablet that reads from it.</p>
 
 <p>The server watches a folder of CBZ files. Add or remove something and the library updates itself.<br>Series are matched against AniList using the folder name, which is where the covers and descriptions come from.</p>
 
