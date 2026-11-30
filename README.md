@@ -173,6 +173,7 @@
 
 
 <ol>
+<li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
 <li>Download the server zip from the <a href="https://github.com/impishlucy/RakuHon/releases/latest">releases</a> page and extract it.</li>
 <li>Copy the <code>.env.example</code> to <code>.env</code> and edit the file so it's pointing at your manga folder.</li>
 <li><code>chmod +x installer.sh</code></li>
