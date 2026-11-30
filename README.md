@@ -12,7 +12,6 @@
 <a href="https://github.com/impishlucy/RakuHon/releases/latest"><img src="https://img.shields.io/github/v/release/impishlucy/RakuHon?style=flat&amp;logo=github&amp;logoColor=white&amp;label=release&amp;labelColor=1F2937&amp;color=22C55E&amp;sort=semver&amp;display_name=tag&amp;include_prereleases" alt="Latest release" height="24" /></a>
 <a href="#quickstart" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Quickstart-2e3452?style=flat&logo=cloudflarepages" alt="Quickstart" height="24" /></a>
 <br>
-<a href="https://unity.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Unity-1F1F1F?style=flat&amp;logo=unity&amp;logoColor=white" alt="Unity" height="24" /></a>
 <a href="https://dotnet.microsoft.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/.NET-512BD4?style=flat&amp;logo=dotnet&amp;logoColor=white" alt=".NET" height="24" /></a>
 <a href="https://www.mysql.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MySQL-4479A1?style=flat&amp;logo=mysql&amp;logoColor=white" alt="MySQL" height="24" /></a>
 <a href="https://www.sqlite.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/SQLite-003B57?style=flat&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" height="24" /></a>
@@ -125,7 +124,7 @@
 <h3>App</h3>
 
 <ul>
-<li>A native Unity client using 2D URP, built for Android, iOS and Linux ARM. Phones and E-Readers come first.</li>
+<li>A native client using .NET MAUI, built for Android and iOS.</li>
 <li>Library page with search, filters, sorting, favourites and collections.</li>
 <li>Continue reading plus read and unread state, so you know where you stopped, even if offline.</li>
 <li>Local Library info with latest received AniList metadata and the chapter list.</li>
@@ -297,7 +296,7 @@
 </tr>
 </table>
 
-<p>Both modes idle at 0 fps through Unity's <code>OnDemandRendering</code>. A page you are looking at costs nothing to keep on screen, which is what makes the reader viable on e-ink and easy on batteries everywhere else.</p>
+<p>Both modes idle at 0 fps. A page you are looking at costs nearly nothing to keep on screen, which is what makes the reader viable on e-ink and easy on batteries everywhere else.</p>
 
 <h3>Reading controls</h3>
 
@@ -402,28 +401,28 @@
 </details>
 
 <details>
-<summary><strong>Why Unity for a reader?</strong></summary>
-<p>One codebase covers Android, iOS and Linux ARM (maybe even PC later), and the URP renderer is happy with serving 0 FPS if used correctly.</p>
+<summary><strong>Why .NET MAUI for a reader?</strong></summary>
+<p>One codebase covers Android & iOS (maybe even PC later), and the renderer is happy with staying at 0FPS.</p>
 </details>
 
 <details>
 <summary><strong>Why no Docker?</strong></summary>
-<p>Why always Docker ? A binary plus an optional systemd unit does the same job.</p>
+<p>A binary plus an instll script does the same job. (Plus an optional systemd unit)</p>
 </details>
 
 <details>
 <summary><strong>Why not just use Komga or Kavita?</strong></summary>
-<p>You can, they are good projects. RakuHon exists because I want a native, offline ready client with an e-reader mode and a library shaped around Manga.</p>
+<p>You can, they are good projects. RakuHon exists because I want a native, offline ready client and a library shaped around Manga.</p>
 </details>
 
 <details>
 <summary><strong>What about, EPUB, PDF or PNG?</strong></summary>
-<p>CBZ only. Other formats will never be supported, to keep the App / Server simple.</p>
+<p>CBZ only. Other formats will likely never be supported, to keep the App / Server simpler.</p>
 </details>
 
 <details>
 <summary><strong>What about western comics?</strong></summary>
-<p>Better to use Komga or Kavita. Non Manga cbz will work with RakuKon, but they will have 0 Metadata.</p>
+<p>Better to use Komga or Kavita. Non Manga cbz will work with RakuKon, but besides the name and image, they will have 0 Metadata.</p>
 </details>
 
 <details>
@@ -438,7 +437,7 @@
 
 <details>
 <summary><strong>Will it work on my e-reader?</strong></summary>
-<p>Modern & Android based ? Very likely, that's supported. (Check the [Requirements](#requirements)) | Linux based ? Try it, not much info on those.</p>
+<p>Modern & Android based ? Very likely, that's supported. (Check the [Requirements](#requirements)) | Linux based ? Sadly no.</p>
 </details>
 
 <details>
@@ -489,15 +488,12 @@
 <li><a href="https://ggbot.itch.io/kaph-font">Kaph</a> for the font</li>
 <li><a href="https://ronneda.itch.io/cozy-ui-kit">Cozy UI Kit</a> for Icons</li>
 <li><a href="https://the-cooked-works.itch.io/softline-ui-screens-free">Soft UI Screens</a> for UI Elements</li>
-<li><a href="https://assetstore.unity.com/packages/2d/gui/icons/12-animated-loading-icons-ui-loaders-416004">Loaders</a> for animated spinners</li>
-<li><a href="https://assetstore.unity.com/packages/2d/gui/icons/ux-flat-icons-free-202525">Flat Icons</a> for more Icons</li>
-<li><a href="https://github.com/GlitchEnzo/NuGetForUnity">NuGetForUnity</a> to use AniListNet with Unity</li>
 <li><a href="https://github.com/Kareadita/AniListNet">AniListNet</a> for the Anilist API Wrapper</li>
 <li><a href="https://anilist.co/">AniList</a> for metadata and progress tracking</li>
 <li><a href="https://www.mysql.com/">MySQL</a> as the server database</li>
 <li><a href="https://www.sqlite.org/">SQLite</a> as the embedded database on the device</li>
 <li><a href="https://dotnet.microsoft.com/">.NET</a> for the API runtime</li>
-<li><a href="https://unity.com/">Unity</a> as the client engine</li>
+<li><a href="https://dotnet.microsoft.com/en-us/apps/maui">.NET MAUI</a> as the UI engine</li>
 </ul>
 
 <hr />
