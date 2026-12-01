@@ -103,6 +103,8 @@
 
 <h3>Server</h3>
 
+</div>
+
 <ul>
 <li>A plain Linux binary built on .NET 10 with ASP.NET REST API.</li>
 <li>Configuration is a single <code>.env</code> file pointing at your manga folder.</li>
@@ -113,7 +115,9 @@
 <li>A REST API serves metadata, CBZ files and progress sync.</li>
 </ul>
 
+<div align="center">
 <h3>App</h3>
+</div>
 
 <ul>
 <li>A native client using .NET MAUI, built for Android and iOS.</li>
@@ -128,7 +132,9 @@
 <li>One user per device, logged in to your server.</li>
 </ul>
 
+<div align="center">
 <h3>Offline and sync</h3>
+</div>
 
 <ul>
 <li>The app keeps the next unread chapters on the device. Five by default, configurable in app.</li>
@@ -136,9 +142,11 @@
 <li>Progress is written locally first. It tries to sync when you make new progress, when the app starts, and when you trigger it.</li>
 </ul>
 
+<div align="center">
 <h2>Disclaimer</h2>
 
 <p>RakuHon does not provide, host, scrape or download licensed works. It ships without content.</p>
+</div>
 
 <ul>
 <li>What you put in your library is <u>not</u> my responsibility.</li>
@@ -147,7 +155,9 @@
 <li>The license is <u>non-commercial</u>. See <a href="#license-and-attribution">License and attribution</a>.</li>
 </ul>
 
+<div align="center">
 <h2>How it works</h2>
+</div>
 
 <ol>
 <li>You drop CBZ files into your manga folder, one subfolder per series.</li>
@@ -157,12 +167,13 @@
 <li>You read while the cache refills and empties behind you. Progress goes back to the server and can also be send to AniList.</li>
 </ol>
 
+<div align="center">
 <h1>Setup</h1>
 
 <p><strong>This is the intended shape of an install, not a working guide.</strong> There are no builds yet.</p>
 
 <h3>Server (Linux x64)</h3>
-
+</div>
 
 <ol>
 <li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
@@ -172,8 +183,9 @@
 <li><code>sudo ./installer.sh</code> <sub>*The script needs sudo to automatically install needed programs / runtimes.</sub></li>
 </ol>
 
-
+<div align="center">
 <h3>App (phone, e-reader or tablet)</h3>
+</div>
 
 <ol>
 <li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
@@ -182,7 +194,7 @@
 <li>Optionally log in with AniList, for AniList tracking. (Server tracks too)</li>
 </ol>
 
-
+<div align="center">
 <h2>Server Configuration</h2>
 
 <p>Configuration lives in a <code>.env</code> file next to the server binary. There is exactly one setting so far.</p>
@@ -294,6 +306,7 @@
 <p>Both modes idle at 0 fps. A page you are looking at costs nearly nothing to keep on screen, which is what makes the reader viable on e-ink and easy on batteries everywhere else.</p>
 
 <h3>Reading controls</h3>
+</div>
 
 <ul>
 <li>Right-to-left page direction for manga</li>
@@ -304,7 +317,9 @@
 <li>Page jumping</li>
 </ul>
 
+<div align="center">
 <h3>What the dynamic cache does</h3>
+</div>
 
 <ol>
 <li>You open a series and the app fetches the next five unread chapters, or however many you configured.</li>
@@ -314,11 +329,13 @@
 <li>Opening a finished chapter fetches it again.</li>
 </ol>
 
+<div align="center">
 <p>Progress is stored locally the moment it happens, synced with the server tries on new progress, on app start, and whenever you trigger a sync yourself.</p>
 
 <h2>E-ink notes</h2>
 
 <p>E-ink is a real target for this project, it is also a part I cannot verify myself.</p>
+</div>
 
 <ul>
 <li>E-Ink mode has to be selected in the app upon setup. It gives you high contrast black and white,<br>no animations, and 1 Frame screen updates when content changes.</li>
@@ -328,6 +345,7 @@
 <li>Plain CBZ files only, no DRM.</li>
 </ul>
 
+<div align="center">
 <p>If you own an e-reader and are willing to try builds once they exist, reports about refresh behaviour, ghosting, contrast, input lag and crashes are useful things this project can get.</p>
 
 <h2>FAQ</h2>
@@ -388,6 +406,7 @@
 </details>
 
 <h2>Limitations</h2>
+</div>
 
 <ul>
 <li>CBZ only, so no CBR, PNG, JPG, PDF or EPUB.</li>
@@ -400,9 +419,11 @@
 <li>English only, with no localisation planned.</li>
 </ul>
 
+<div align="center">
 <h1>Contributing</h1>
 
 <p>RakuHon is primary a personal project, built mainly for my own preferences.</p>
+</div>
 
 <ul>
 <li><strong>Pull requests:</strong> not accepted unless I explicitly ask for help with a specific issue.</li>
@@ -410,11 +431,13 @@
 <li><strong>Issues and bug reports:</strong> will open once there is something to run. E-reader reports in particular will be wanted.</li>
 </ul>
 
+<div align="center">
 <p>For questions and general discussion there is also a <a href="https://discord.gg/czx7XYSAs5">Discord</a>.</p>
 
 <h2>License and attribution</h2>
 
 <p>RakuHon is licensed under the <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International</a> license. The full text is in <a href="LICENSE">LICENSE</a>.</p>
+</div>
 
 <ul>
 <li><strong>Credit:</strong> link to <a href="https://github.com/impishlucy">impishlucy</a> on GitHub.</li>
@@ -424,7 +447,9 @@
 <li><strong>ShareAlike:</strong> derivatives must carry the same license.</li>
 </ul>
 
+<div align="center">
 <h2>Credits</h2>
+</div>
 
 <ul>
 <li><a href="https://ggbot.itch.io/kaph-font">Kaph</a> for the font</li>
@@ -438,6 +463,7 @@
 <li><a href="https://dotnet.microsoft.com/en-us/apps/maui">.NET MAUI</a> as the UI engine</li>
 </ul>
 
+<div align="center">
 <hr />
 
 <sub>RakuHon is built by <a href="https://github.com/impishlucy">impishlucy</a>.</sub>
