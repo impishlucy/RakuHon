@@ -272,7 +272,7 @@
 </tr>
 </table>
 
-<h2>The reader</h2>
+<h2>About the App</h2>
 
 <h3>Two modes</h3>
 
