@@ -166,7 +166,7 @@
 <li>The server scans on first start and watches the folder afterwards, so the library keeps itself current.</li>
 <li>Folder names are matched against AniList to fill in metadata.</li>
 <li>The app logs in over REST, browses the library and pulls the next unread chapters into its cache.</li>
-<li>You read while the cache refills and empties behind you. Progress goes back to the server, which can send it to AniList.</li>
+<li>You read while the cache refills and empties behind you. Progress goes back to the server and can also be send to AniList.</li>
 </ol>
 
 <h1>Setup</h1>
@@ -189,7 +189,7 @@
 
 <ol>
 <li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
-<li>Install the APK on Android, the IPA on iOS, or open the linux binary.</li>
+<li>Download the apk or ipa from the <a href="https://github.com/impishlucy/RakuHon/releases/latest">releases</a> page and install it..</li>
 <li>Enter your server URL and log in.</li>
 <li>Optionally log in with AniList, for AniList tracking. (Server tracks too)</li>
 </ol>
