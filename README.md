@@ -17,25 +17,13 @@
 <a href="https://www.sqlite.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/SQLite-003B57?style=flat&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" height="24" /></a>
 <a href="https://anilist.co/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/AniList-02A9FF?style=flat&amp;logo=anilist&amp;logoColor=white" alt="AniList" height="24" /></a>
 
-</div>
+<p><b><ins>Heavy WIP. No releases, because the code is still being written. Check back later.</ins></b></p>
+    
+<p>Made with e-readers in mind, untested on them. I do not own the hardware, so Reports from owners are very welcome.</p>
+<p><em><ins>Linux based devices are not supported.</ins></em></p>
 
-<table>
-<tr>
-<td>
-<strong>Info:</strong> Heavy WIP, nothing works yet. The repository is new and the code is still being written. There are no builds or releases, so treat everything below as the plan rather than a feature list.
-</td>
-</tr>
-<tr>
-<td>
-<strong>Info:</strong> The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.
-</td>
-</tr>
-<tr>
-<td>
-<strong>Info:</strong> Made with e-readers in mind, untested on them. E-Ink mode is high contrast, but I do not own the hardware, so Reports from owners are very welcome. Linux based readers are not supported.
-</td>
-</tr>
-</table>
+<p><sub>*AI-Info: The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.</sub></p>
+
 
 <h2>What is it?</h2>
 
@@ -452,6 +440,5 @@
 
 <hr />
 
-<div align="center">
 <sub>RakuHon is built by <a href="https://github.com/impishlucy">impishlucy</a>.</sub>
 </div>
