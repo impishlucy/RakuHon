@@ -29,13 +29,6 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
-// var db = app.Services.GetRequiredService<Database>();
-// if (!db.CheckDBHealth())
-// {
-//     Console.WriteLine("Database health check failed. Shutting down...");
-//     return;
-// }
-
 app.UseCors("AllowFrontend");
 
 var rateLimitStore = new ConcurrentDictionary<string, RateLimitInfo>();
@@ -43,11 +36,10 @@ var rateLimitStore = new ConcurrentDictionary<string, RateLimitInfo>();
 app.Use(async (context, next) =>
 {
     var userAgent = context.Request.Headers["User-Agent"].ToString();
-    bool isUnityAgent = userAgent.Contains("Unity", StringComparison.OrdinalIgnoreCase);
     bool hasRakuHonHeader = context.Request.Headers.ContainsKey("RakuHon");
     
     // If it's NOT Unity AND the RakuHon header is missing, block it
-    if (!isUnityAgent && !hasRakuHonHeader)
+    if (!hasRakuHonHeader)
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound; // Bad Request
         return;

@@ -92,9 +92,9 @@ echo "Ensuring MySQL service is running..."
 sudo systemctl enable --now mysql > /dev/null
 
 echo "Provisioning RakuHon database and user..."
-sudo mysql -e "CREATE USER IF NOT EXISTS 'RakuHon'@'127.0.0.1' IDENTIFIED BY 'RakuHon';" > /dev/null
+sudo mysql -e "CREATE USER IF NOT EXISTS 'rakuhon'@'127.0.0.1' IDENTIFIED BY 'rakuhon';" > /dev/null
 sudo mysql -e "CREATE DATABASE IF NOT EXISTS rakuhon;" > /dev/null
-sudo mysql -e "GRANT ALL PRIVILEGES ON rakuhon.* TO 'RakuHon'@'127.0.0.1';" > /dev/null
+sudo mysql -e "GRANT ALL PRIVILEGES ON rakuhon.* TO 'rakuhon'@'127.0.0.1';" > /dev/null
 sudo mysql -e "FLUSH PRIVILEGES;" > /dev/null
 
 read -p "Do you wish to install RakuHon Server as a System Service? (y/n): " confirm_service

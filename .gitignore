@@ -1,3 +1,6 @@
 #MacOS Garbage
 .localised
 .DS_Store
+
+#Do not the env var
+Secret.cs

@@ -1,5 +1,6 @@
 using Microsoft.Maui.Controls.Shapes;
 using RakuHon.Pages.Settings;
+using RakuHon.Services;
 
 namespace RakuHon;
 
@@ -25,6 +26,7 @@ public class AppPage : ContentPage
 
         ChildAdded += OnContentChildAdded;
         ApplyUiSettings();
+        Database.Initialize();
     }
 
     void OnContentChildAdded(object? sender, ElementEventArgs e)
@@ -65,8 +67,8 @@ public class AppPage : ContentPage
         bool light = Application.Current?.RequestedTheme == AppTheme.Light;
 
         Shell.SetPresentationMode(this, light
-            ? ShellPresentationMode.NotAnimated
-            : ShellPresentationMode.Animated);
+            ? PresentationMode.NotAnimated
+            : PresentationMode.Animated);
         
         bool extend = UiSettings.ExtendBehindNotch;
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
