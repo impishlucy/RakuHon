@@ -111,7 +111,7 @@
 -->
 <h2>Features</h2>
 
-<p><em>This is the plan. None of it is built yet, and the <a href="#roadmap">roadmap</a> has the order I want to build it in.</em></p>
+<p><em>This is the plan. None of it is built yet.</em></p>
 
 <h3>Server</h3>
 
@@ -272,7 +272,7 @@
 </tr>
 </table>
 
-<h2>About the App</h2>
+<h1>About the App</h1>
 
 <h3>Two modes</h3>
 
@@ -342,59 +342,6 @@
 </ul>
 
 <p>If you own an e-reader and are willing to try builds once they exist, reports about refresh behaviour, ghosting, contrast, input lag and crashes are useful things this project can get.</p>
-
-<h2>Roadmap</h2>
-
-<p>No dates and no ETAs. This is a project mostly built around my own reading habits.</p>
-
-<table>
-<tr>
-<th align="left">Phase</th>
-<th align="left">Focus</th>
-<th align="left">Status</th>
-</tr>
-<tr>
-<td><strong>0: Foundations</strong></td>
-<td>Server & App skeleton, <code>.env</code> loading, db / anilist integrations, basic folder scan and watcher</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>1: Basic server and app</strong></td>
-<td>Basic user system with JWT login, CBZ download, opening cbz</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>2: Reader</strong></td>
-<td>Manga reader (displaying the images, RTL navigation & progress tracking)</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>3: Library</strong></td>
-<td>Library page, series page, search, filters, sorting, continue reading</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>4: AniList metadata</strong></td>
-<td>Folder name matching, covers, descriptions, tags and genres</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>5: Tracking and sync</strong></td>
-<td>On device progress tracking, local storage, sync back to the server</td>
-<td>Planned</td>
-</tr>
-
-<tr>
-<td><strong>5: AniList syncing</strong></td>
-<td>Sending server side read progress to AniList</td>
-<td>Planned</td>
-</tr>
-<tr>
-<td><strong>6: Refinement</strong></td>
-<td>Optional 2FA, favourites and collections, E-Ink tuning, tablet spreads, webtoon scroll</td>
-<td>Planned</td>
-</tr>
-</table>
 
 <h2>FAQ</h2>
 
@@ -466,9 +413,9 @@
 <li>English only, with no localisation planned.</li>
 </ul>
 
-<h2>Contributing</h2>
+<h1>Contributing</h1>
 
-<p>RakuHon is a personal project built mainly for my own preferences, so contributions are closed for now.</p>
+<p>RakuHon is primary a personal project, built mainly for my own preferences.</p>
 
 <ul>
 <li><strong>Pull requests:</strong> not accepted unless I explicitly ask for help with a specific issue.</li>
