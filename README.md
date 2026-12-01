@@ -348,63 +348,6 @@
 <div align="center">
 <p>If you own an e-reader and are willing to try builds once they exist, reports about refresh behaviour, ghosting, contrast, input lag and crashes are useful things this project can get.</p>
 
-<h2>FAQ</h2>
-
-<details>
-<summary><strong>Can I use it right now?</strong></summary>
-<p>No. It nowhere near usable.</p>
-</details>
-
-<details>
-<summary><strong>Does it download manga or connect to sources?</strong></summary>
-<p>No. There are no sources, scrapers or downloaders. You supply the CBZ files and RakuHon organises and uses them.</p>
-</details>
-
-<details>
-<summary><strong>Why .NET MAUI for a reader?</strong></summary>
-<p>One codebase covers Android & iOS (maybe even PC later), and the renderer is happy with staying at 0FPS.</p>
-</details>
-
-<details>
-<summary><strong>Why no Docker?</strong></summary>
-<p>A binary plus an instll script does the same job. (Plus an optional systemd unit)</p>
-</details>
-
-<details>
-<summary><strong>Why not just use Komga or Kavita?</strong></summary>
-<p>You can, they are good projects. RakuHon exists because I want a native, offline ready client and a library shaped around Manga.</p>
-</details>
-
-<details>
-<summary><strong>What about, EPUB, PDF or PNG?</strong></summary>
-<p>CBZ only. Other formats will likely never be supported, to keep the App / Server simpler.</p>
-</details>
-
-<details>
-<summary><strong>What about western comics?</strong></summary>
-<p>Better to use Komga or Kavita. Non Manga cbz will work with RakuKon, but besides the name and image, they will have 0 Metadata.</p>
-</details>
-
-<details>
-<summary><strong>Multiple users?</strong></summary>
-<p>The server supports several users with login and optional 2FA. The app is planned as one user per device.</p>
-</details>
-
-<details>
-<summary><strong>Desktop reader?</strong></summary>
-<p>Phones and tablets come first, a desktop client only gets implemented afterwards and only if there is enough demand for it.</p>
-</details>
-
-<details>
-<summary><strong>Will it work on my e-reader?</strong></summary>
-<p>Modern & Android based ? Very likely, that's supported. (Check the [Requirements](#requirements)) | Linux based ? Sadly no.</p>
-</details>
-
-<details>
-<summary><strong>Can I fork it?</strong></summary>
-<p>Yes, under CC BY-NC-SA 4.0, which means non-commercial, share alike and with attribution. Forks may not use RakuHon in their name, or remove my links from the info page.</p>
-</details>
-
 <h2>Limitations</h2>
 </div>
 
