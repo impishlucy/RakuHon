@@ -395,10 +395,7 @@
 </div>
 
 <ul>
-<li><a href="https://ggbot.itch.io/kaph-font">Kaph</a> for the font</li>
-<li><a href="https://ronneda.itch.io/cozy-ui-kit">Cozy UI Kit</a> for Icons</li>
-<li><a href="https://the-cooked-works.itch.io/softline-ui-screens-free">Soft UI Screens</a> for UI Elements</li>
-<li><a href="https://github.com/Kareadita/AniListNet">AniListNet</a> for the Anilist API Wrapper</li>
+<li><a href="https://github.com/Kareadita/AniListNet">Kavita.AniListNet</a> for the Anilist API Wrapper</li>
 <li><a href="https://anilist.co/">AniList</a> for metadata and progress tracking</li>
 <li><a href="https://www.mysql.com/">MySQL</a> as the server database</li>
 <li><a href="https://www.sqlite.org/">SQLite</a> as the embedded database on the device</li>
