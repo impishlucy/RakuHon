@@ -4,11 +4,25 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:RakuHon"
-    Title="RakuHon">
+    Title="RakuHon"
+    FlyoutBehavior="Flyout"
+    FlyoutWidth="288"
+    NavBarIsVisible="False">
 
-    <ShellContent
-        Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
+    <Shell.FlyoutHeader>
+        <Grid HeightRequest="96"
+              Padding="24,0"
+              BackgroundColor="{AppThemeBinding Light={StaticResource PaperAlt}, Dark={StaticResource InkSurfaceAlt}}">
+            <Label Text="RakuHon"
+                   FontFamily="OpenSansSemibold"
+                   FontSize="22"
+                   VerticalOptions="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource PaperBlack}, Dark={StaticResource InkText}}"/>
+        </Grid>
+    </Shell.FlyoutHeader>
+
+    <FlyoutItem Title="Loading" Route="loading">
+        <ShellContent ContentTemplate="{DataTemplate local:SetupPage}"/>
+    </FlyoutItem>
 
 </Shell>

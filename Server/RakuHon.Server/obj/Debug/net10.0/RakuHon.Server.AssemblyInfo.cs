@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RakuHon.Server")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9d06ff3598f8e306ee2da1f37fea57383f9550e1")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c1ca2d32a6c94abf7598b4c9c667a9567c06ac44")]
 [assembly: System.Reflection.AssemblyProductAttribute("RakuHon.Server")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RakuHon.Server")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
