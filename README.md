@@ -133,11 +133,10 @@
 <li>Continue reading plus read and unread state, so you know where you stopped, even if offline.</li>
 <li>Local Library info with latest received AniList metadata and the chapter list.</li>
 <li>SQLite used for keeping track of Reading Progress locally to update the Server later, even if currently offline. It is a single embedded file on the device, so there is no extra database to run.</li>
-<li>Reader with right-to-left manga direction, vertical webtoon scroll, double-page spreads on tablets, fit width, original size, zoom and pan, and page jumping.</li>
-<li>Two interface modes: Modern for phones and tablets, and a high contrast black and white one for e-readers.</li>
-<li>The client holds at 0 fps until something actually changes, to have near 0 Battery usage.</li>
-<li>Modern mode has color and animations, while E-Ink mode is black n white and has no animations.</li>
-<li>The server can optionally get & push your read progress from & to your AniList account.</li>
+<li>Reader with manga mode, webtoon scroll, fit width, original resolution (if device can handle it), zoom and pan, and page jumping.</li>
+<li>Two interface modes: Modern (dark) for phones and a high contrast (light) mode one for e-ink.</li>
+<li>The client holds frame until something actually changes, to have near 0 Battery usage.</li>
+<li>The App can optionally get & push your read progress from & to your AniList account.</li>
 <li>One user per device, logged in to your server.</li>
 </ul>
 
