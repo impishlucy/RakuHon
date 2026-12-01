@@ -123,7 +123,6 @@
 <li>MySQL used for Accounts (Settings, Favorites, Reading Progress) and Library information. It runs next to the server, so every device reads from the same data.</li>
 <li>Multiple users with JWT login and optional two-factor authentication.</li>
 <li>A REST API serves metadata, CBZ files and progress sync.</li>
-<li>The server can push your read progress to your AniList account through <code>Kavita.AniListNet</code>.</li>
 </ul>
 
 <h3>App</h3>
@@ -138,6 +137,7 @@
 <li>Two interface modes: Modern for phones and tablets, and a high contrast black and white one for e-readers.</li>
 <li>The client holds at 0 fps until something actually changes, to have near 0 Battery usage.</li>
 <li>Modern mode has color and animations, while E-Ink mode is black n white and has no animations.</li>
+<li>The server can optionally get & push your read progress from & to your AniList account.</li>
 <li>One user per device, logged in to your server.</li>
 </ul>
 
