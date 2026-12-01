@@ -10,7 +10,7 @@
 
 <a href="https://discord.gg/czx7XYSAs5" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat&amp;logo=discord&amp;logoColor=white" alt="Discord" height="24" /></a>
 <a href="https://github.com/impishlucy/RakuHon/releases/latest"><img src="https://img.shields.io/github/v/release/impishlucy/RakuHon?style=flat&amp;logo=github&amp;logoColor=white&amp;label=release&amp;labelColor=1F2937&amp;color=22C55E&amp;sort=semver&amp;display_name=tag&amp;include_prereleases" alt="Latest release" height="24" /></a>
-<a href="#quickstart" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Quickstart-2e3452?style=flat&logo=cloudflarepages" alt="Quickstart" height="24" /></a>
+<a href="#setup" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Setup-2e3452?style=flat&logo=cloudflarepages" alt="Setup" height="24" /></a>
 <br>
 <a href="https://dotnet.microsoft.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/.NET-512BD4?style=flat&amp;logo=dotnet&amp;logoColor=white" alt=".NET" height="24" /></a>
 <a href="https://www.mysql.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MySQL-4479A1?style=flat&amp;logo=mysql&amp;logoColor=white" alt="MySQL" height="24" /></a>
