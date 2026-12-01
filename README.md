@@ -170,7 +170,7 @@
 <li>You read while the cache refills and empties behind you. Progress goes back to the server, which can send it to AniList.</li>
 </ol>
 
-<h2>Quickstart</h2>
+<h1>Setup</h1>
 
 <p><strong>This is the intended shape of an install, not a working guide.</strong> There are no builds yet.</p>
 
@@ -192,10 +192,11 @@
 <li>Check the <a href="#requirements">requirements</a>, before continuing.</li>
 <li>Install the APK on Android, the IPA on iOS, or open the linux binary.</li>
 <li>Enter your server URL and log in.</li>
+<li>Optionally log in with AniList, for AniList tracking. (Server tracks too)</li>
 </ol>
 
 
-<h2>Configuration</h2>
+<h2>Server Configuration</h2>
 
 <p>Configuration lives in a <code>.env</code> file next to the server binary. There is exactly one setting so far.</p>
 
