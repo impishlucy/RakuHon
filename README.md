@@ -20,12 +20,6 @@
 <hr />
 
 <p><b><ins>Heavy WIP. No releases, because the code is still being written. Check back later.</ins></b></p>
-    
-<p>Made with e-readers in mind, untested on them. I do not own the hardware, so Reports from owners are very welcome.</p>
-<p><em><ins>Linux based devices are not supported.</ins></em></p>
-
-<p><sub>*AI-Info: The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.</sub></p>
-
 
 <h3>What is it?</h3>
 
@@ -38,6 +32,9 @@
 <p>RakuHon does not include any manga and does not fetch it from anywhere. You bring the files.</p>
 
 <h3>Where it fits</h3>
+
+<p>Made with e-readers in mind, untested on them. I do not own the hardware, so Reports from owners are very welcome.</p>
+<p><em><ins>Info: Linux based devices are not supported.</ins></em></p>
 
 <p>While current Manga servers already do self-hosted manga well; their UI is Browser based,<br>which needs a modern browser (not compatible with E-Readers) and don't work offline.</p>
 
@@ -274,6 +271,8 @@
 </table>
 
 <h1>About the App</h1>
+
+<p><sub>*AI-Info: The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.</sub></p>
 
 <h3>Two modes</h3>
 
