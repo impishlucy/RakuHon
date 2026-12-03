@@ -21,15 +21,6 @@
 				<data android:scheme="rakuhon" android:host="auth" />
 			</intent-filter>
 		</activity>
-
-		<activity android:name="com.discord.socialsdk.AuthenticationActivity"
-				  android:exported="true">
-			<intent-filter>
-				<action android:name="android.intent.action.VIEW" />
-				<category android:name="android.intent.category.DEFAULT" />
-				<category android:name="android.intent.category.BROWSABLE" />
-				<data android:scheme="discord-1577803582839849020" />
-			</intent-filter>
-		</activity>
+        
 	</application>
 </manifest>

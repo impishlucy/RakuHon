@@ -36,14 +36,6 @@
 				<string>rakuhon</string>
 			</array>
 		</dict>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>com.impishlucy.rakuhon.discord</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>discord-1577803582839849020</string>
-			</array>
-		</dict>
 	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
