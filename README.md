@@ -17,6 +17,8 @@
 <a href="https://www.sqlite.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/SQLite-003B57?style=flat&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" height="24" /></a>
 <a href="https://anilist.co/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/AniList-02A9FF?style=flat&amp;logo=anilist&amp;logoColor=white" alt="AniList" height="24" /></a>
 
+<hr />
+
 <p><b><ins>Heavy WIP. No releases, because the code is still being written. Check back later.</ins></b></p>
     
 <p>Made with e-readers in mind, untested on them. I do not own the hardware, so Reports from owners are very welcome.</p>
@@ -25,7 +27,7 @@
 <p><sub>*AI-Info: The code is 90% Human written, tho i may use AI to help with complex topics or topics im not sufficient in.</sub></p>
 
 
-<h2>What is it?</h2>
+<h3>What is it?</h3>
 
 <p>It comes in two parts: a server that runs on a Linux and an app for your phone or tablet that reads from it.</p>
 
