@@ -9,7 +9,7 @@ public static class AniListService
 {
     private static AniClient? _client;
     private static readonly ConcurrentQueue<(int MangaId, int Progress)> _pendingUpdates = new();
-    private static bool _isProcessing = false;
+    private static bool _isProcessing;
     
     public static async Task<AniClient> GetClientAsync()
     {

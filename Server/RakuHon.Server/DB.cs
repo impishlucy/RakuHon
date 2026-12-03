@@ -28,7 +28,7 @@ public static class DB
         return new MySqlConnection(ConnectionString);
     }
 
-    public static void InitializeAsync()
+    public static void Initialize()
     {
         using var connection = GetConnection();
         connection.Open();

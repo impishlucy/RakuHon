@@ -4,6 +4,17 @@ public static class SecureStorageService
 {
     private const string AuthTokenKey = "auth_token";
     private const string AniListTokenKey = "anilist_token";
+    private const string ApiUserPassword = "api_user_password";
+    
+    public static async Task<string?> GetUserPasswordAsync()
+    {
+        return await SecureStorage.GetAsync(ApiUserPassword);
+    }
+    
+    public static async Task SetUserPasswordAsync(string password)
+    {
+        await SecureStorage.SetAsync(ApiUserPassword, password);
+    }
     
     public static async Task<string?> GetAuthTokenAsync()
     {

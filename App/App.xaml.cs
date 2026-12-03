@@ -1,26 +1,18 @@
 ﻿namespace RakuHon;
 
-public partial class App : Application
+public partial class App
 {
     public App()
     {
         InitializeComponent();
-        
-        _ = InitializeAsync();
+        InitializeAsync();
     }
     
-    private async Task InitializeAsync()
+    private void InitializeAsync()
     {
-        // Load auth token
-        var token = await SecureStorageService.GetAuthTokenAsync();
-        if (token != null)
-        {
-            var apiClient = IPlatformApplication.Current!.Services.GetRequiredService<ApiClient>();
-            apiClient.SetAuthToken(token);
-        }
         
         // Apply theme
-        var theme = await SettingsService.GetThemeAsync();
+        var theme = SettingsService.Theme;
         UserAppTheme = theme;
         
         // Enforce cache limits

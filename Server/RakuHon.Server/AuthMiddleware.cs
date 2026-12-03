@@ -2,32 +2,39 @@ namespace RakuHon.Server;
 
 public static class AuthMiddleware
 {
-    public static async Task<int?> GetUserIdAsync(HttpContext context)
+    public static Task<int?> GetUserId(HttpContext context)
     {
-        var authHeader = context.Request.Headers.Authorization.ToString();
-        
-        if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer "))
-        {
-            return null;
-        }
-        
-        var token = authHeader.Substring("Bearer ".Length);
-        
         try
         {
-            var principal = JwtTokenGenerator.ValidateToken(token);
-            var userIdClaim = principal.FindFirst("userId");
-            
-            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out var userId))
+            var authHeader = context.Request.Headers.Authorization.ToString();
+        
+            if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer "))
             {
-                return null;
+                return Task.FromResult<int?>(null);
             }
+        
+            var token = authHeader.Substring("Bearer ".Length);
+        
+            try
+            {
+                var principal = JwtTokenGenerator.ValidateToken(token);
+                var userIdClaim = principal.FindFirst("userId");
             
-            return userId;
+                if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out var userId))
+                {
+                    return Task.FromResult<int?>(null);
+                }
+            
+                return Task.FromResult<int?>(userId);
+            }
+            catch
+            {
+                return Task.FromResult<int?>(null);
+            }
         }
-        catch
+        catch (Exception exception)
         {
-            return null;
+            return Task.FromException<int?>(exception);
         }
     }
 }

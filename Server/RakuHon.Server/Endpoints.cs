@@ -7,130 +7,115 @@ public static class Endpoints
     public static void MapEndpoints(this WebApplication app)
     {
         // Authentication endpoints
-        app.MapPost("/api/auth/register", async (RegisterRequest request) =>
+        app.MapPost("/auth/register", async (RegisterRequest request) =>
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
-                return Results.BadRequest("Username and password are required");
-            }
-            
-            if (request.Password.Length < 8)
-            {
-                return Results.BadRequest("Password must be at least 8 characters");
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError(400, "Username and password are required")));
             }
             
             var existingUser = await Database.GetUserByUsernameAsync(request.Username);
             if (existingUser != null)
             {
-                return Results.Conflict("Username already exists");
+                return Results.Conflict(new ApiResult<LoginResponse>(default,
+                    new ApiError(409, "Username already exists")));
+            }
+
+            if (request.Password.Length < 8 || request.Password.Length > 128)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError(400, "Password must be 8-128 characters")));
             }
             
+            if (request.Password.Any(char.IsWhiteSpace))
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError(400, "Password cannot contain whitespace")));
+            }
+            
+            bool hasSpecialChar = request.Password.Any(c => !char.IsLetterOrDigit(c));
+            if (!hasSpecialChar)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError(400, "Password must contain at least one special character")));
+            }
+
             var passwordHash = PasswordHasher.HashPassword(request.Password);
             var userId = await Database.CreateUserAsync(request.Username, passwordHash);
-            
             var token = JwtTokenGenerator.GenerateToken(userId, request.Username);
-            
-            return Results.Ok(new AuthResponse(token, userId, request.Username));
+
+            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(token, "", 3600)));
         });
-        
-        app.MapPost("/api/auth/login", async (LoginRequest request) =>
+
+        app.MapPost("/auth/login", async (LoginRequest request) =>
         {
             var user = await Database.GetUserByUsernameAsync(request.Username);
             if (user == null)
             {
-                return Results.Unauthorized();
+                return Results.Json(new ApiResult<LoginResponse>(default,
+                    new ApiError(401, "Invalid username or password")), statusCode: 401);
             }
-            
+
             if (!PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
             {
-                return Results.Unauthorized();
+                return Results.Json(new ApiResult<LoginResponse>(default,
+                    new ApiError(401, "Invalid username or password")), statusCode: 401);
             }
-            
+
             await Database.UpdateLastLoginAsync(user.Id);
-            
             var token = JwtTokenGenerator.GenerateToken(user.Id, user.Username);
-            
-            return Results.Ok(new AuthResponse(token, user.Id, user.Username));
+
+            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(token, "", 3600)));
         });
-        
+
         // Library endpoints (protected)
-        var library = app.MapGroup("/api/library").RequireAuthorization();
-        
+        var library = app.MapGroup("/library").RequireAuthorization();
+
         library.MapGet("/", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            var userId = await AuthMiddleware.GetUserId(context);
             if (userId == null)
-            {
-                return Results.Unauthorized();
-            }
-            
-            var entries = await Database.GetLibraryByUserIdAsync(userId.Value);
-            return Results.Ok(entries);
+                return Results.Json(new ApiResult<IEnumerable<Manga>>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
+
+            var entries = await Database.GetAllMangaAsync();
+            return Results.Ok(new ApiResult<IEnumerable<Manga>>(entries));
         });
         
-        library.MapPost("/", async (HttpContext context, [FromBody] LibraryEntryRequest request) =>
+
+        library.MapPatch("/{mangaId:int}/progress", async (HttpContext context, int mangaId, [FromBody] LibraryEntryRequest request) =>
         {
-            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            var userId = await AuthMiddleware.GetUserId(context);
             if (userId == null)
-            {
-                return Results.Unauthorized();
-            }
+                return Results.Json(new ApiResult<MessageResponse>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
             
-            var manga = await Database.GetMangaByIdAsync(request.MangaId);
-            if (manga == null)
-            {
-                return Results.NotFound("Manga not found");
-            }
-            
-            await Database.UpsertLibraryEntryAsync(
+            await Database.UpdateProgressAsync(
                 userId.Value, 
-                request.MangaId, 
+                mangaId, 
                 request.CurrentChapter, 
                 request.CurrentPage, 
                 request.Status, 
-                request.Score);
-            
-            return Results.Ok();
+                request.Score
+            );
+
+            return Results.Ok(new ApiResult<MessageResponse>(new MessageResponse("Progress updated")));
         });
         
-        library.MapPatch("/{mangaId:int}/progress", async (HttpContext context, int mangaId, [FromBody] ProgressRequest request) =>
+        // Manga endpoints (protected)
+
+        var manga = app.MapGroup("/manga").RequireAuthorization();
+        
+        manga.MapGet("/", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            var userId = await AuthMiddleware.GetUserId(context);
             if (userId == null)
-            {
-                return Results.Unauthorized();
-            }
+                return Results.Json(new ApiResult<IEnumerable<MangaDto>>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
             
-            var entry = (await Database.GetLibraryByUserIdAsync(userId.Value))
-                .FirstOrDefault(e => e.MangaId == mangaId);
-            
-            if (entry == null)
-            {
-                return Results.NotFound("Library entry not found");
-            }
-            
-            await Database.UpdateProgressAsync(userId.Value, mangaId, request.Chapter, request.Page);
-            
-            return Results.Ok();
-        });
-        
-        library.MapDelete("/{mangaId:int}", async (HttpContext context, int mangaId) =>
-        {
-            var userId = await AuthMiddleware.GetUserIdAsync(context);
-            if (userId == null)
-            {
-                return Results.Unauthorized();
-            }
-            
-            // Implementation would delete the library entry
-            return Results.Ok();
-        });
-        
-        // Manga endpoints (public)
-        app.MapGet("/api/manga", async () =>
-        {
-            var manga = await Database.GetAllMangaAsync();
-            return Results.Ok(manga.Select(m => new MangaDto
+            var mangaResult = await Database.GetAllMangaAsync();
+            return Results.Ok(new ApiResult<IEnumerable<MangaDto>>(mangaResult.Select(m => new MangaDto
             {
                 Id = m.Id,
                 Title = m.Title,
@@ -139,66 +124,74 @@ public static class Endpoints
                 CoverImageUrl = m.CoverImageUrl,
                 Description = m.Description,
                 Status = m.Status
-            }));
+            })));
         });
-        
-        app.MapGet("/api/manga/{id:int}", async (int id) =>
+
+        manga.MapGet("/{id:int}", async (HttpContext context, int id) =>
         {
-            var manga = await Database.GetMangaByIdAsync(id);
-            if (manga == null)
-            {
-                return Results.NotFound();
-            }
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (userId == null)
+                return Results.Json(new ApiResult<MangaDto>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
             
-            return Results.Ok(new MangaDto
+            var mangaResult = await Database.GetMangaByIdAsync(id);
+            if (mangaResult == null)
+                return Results.NotFound(new ApiResult<MangaDto>(default,
+                    new ApiError(404, "Manga not found")));
+
+            return Results.Ok(new ApiResult<MangaDto>(new MangaDto
             {
-                Id = manga.Id,
-                Title = manga.Title,
-                Author = manga.Author,
-                TotalChapters = manga.TotalChapters,
-                CoverImageUrl = manga.CoverImageUrl,
-                Description = manga.Description,
-                Status = manga.Status
-            });
-        });
-        
-        app.MapGet("/api/manga/{id:int}/chapters", async (int id) =>
-        {
-            var files = await Database.GetFilesByMangaIdAsync(id);
-            return Results.Ok(files.Select(f => new ChapterDto
-            {
-                ChapterNumber = f.ChapterNumber,
-                FileSizeBytes = f.FileSizeBytes,
-                LastModified = f.LastModified
+                Id = mangaResult.Id,
+                Title = mangaResult.Title,
+                Author = mangaResult.Author,
+                TotalChapters = mangaResult.TotalChapters,
+                CoverImageUrl = mangaResult.CoverImageUrl,
+                Description = mangaResult.Description,
+                Status = mangaResult.Status
             }));
         });
-        
-        app.MapGet("/api/manga/{id:int}/chapters/{chapter:int}", async (HttpContext context, int id, int chapter) =>
+
+        manga.MapGet("/{id:int}/chapters", async (HttpContext context, int id) =>
         {
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (userId == null)
+                return Results.Json(new ApiResult<IEnumerable<ChapterDto>>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
+            
+            var files = await Database.GetFilesByMangaIdAsync(id);
+            return Results.Ok(new ApiResult<IEnumerable<ChapterDto>>(files.Select(f => new ChapterDto
+            {
+                ChapterNumber = f.ChapterNumber
+            })));
+        });
+
+        manga.MapGet("/{id:int}/file/{chapter:int}", async (HttpContext context, int id, int chapter) =>
+        {
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (userId == null)
+                return Results.Json(new ApiResult<string>(default,
+                    new ApiError(401, "Unauthorized")), statusCode: 401);
+            
             var file = await Database.GetFileByMangaAndChapterAsync(id, chapter);
             if (file == null)
             {
-                return Results.NotFound("Chapter not found");
+                return Results.NotFound(new ApiResult<string>(default,
+                    new ApiError(404, "Chapter not found")));
             }
-            
+
             if (!File.Exists(file.FilePath))
             {
-                return Results.NotFound("File not found on disk");
+                return Results.NotFound(new ApiResult<string>(default,
+                    new ApiError(404, "File not found on disk")));
             }
-            
-            var fileInfo = new FileInfo(file.FilePath);
-            
-            context.Response.ContentType = "application/vnd.comicbook+zip";
-            context.Response.ContentLength = fileInfo.Length;
-            context.Response.Headers.ContentDisposition = $"attachment; filename=\"{Path.GetFileName(file.FilePath)}\"";
-            context.Response.Headers.AcceptRanges = "bytes";
-            
-            using var fileStream = fileInfo.OpenRead();
-            await fileStream.CopyToAsync(context.Response.Body);
-            
-            return Results.Empty;
+
+            // Results.File handles the streams, headers, and range processing automatically
+            return Results.File(
+                file.FilePath, 
+                contentType: "application/vnd.comicbook+zip", 
+                fileDownloadName: Path.GetFileName(file.FilePath), 
+                enableRangeProcessing: true
+            );
         });
     }
 }
-
-public record LibraryEntryRequest(int MangaId, int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);

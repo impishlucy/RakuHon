@@ -1,18 +1,57 @@
-using RakuHon;
 using System.Collections.Concurrent;
+using System.Text;
 using DotNetEnv;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.IdentityModel.Tokens;
+using Kavita.AniListNet;
+using RakuHon;
+using RakuHon.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 Env.Load();
 
-FileServer.mangaPath = Environment.GetEnvironmentVariable("MANGA_PATH") ?? String.Empty;
+FileServer.Initialize();
 
-if (FileServer.mangaPath == String.Empty)
+if (string.IsNullOrWhiteSpace(FileServer.MangaPath))
 {
     Console.WriteLine("Manga path is missing. Shutting down...");
     return;
 }
+
+// --- JWT Secret Management ---
+string secretFilePath = Path.Combine(AppContext.BaseDirectory, "jwt.secret");
+if (File.Exists(secretFilePath))
+{
+    Globals.JwtSecret = File.ReadAllText(secretFilePath).Trim();
+}
+else
+{
+    const string allowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    Globals.JwtSecret = System.Security.Cryptography.RandomNumberGenerator.GetString(allowedChars, 64);
+    File.WriteAllText(secretFilePath, Globals.JwtSecret);
+    Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
+}
+
+string jwtIssuer = "RakuHon.Server";
+string jwtAudience = "RakuHon.App";
+
+// Configure JWT Authentication
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateLifetime = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Globals.JwtSecret)),
+            ValidateIssuerSigningKey = true
+        };
+    });
+builder.Services.AddAuthorization();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -26,24 +65,33 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
+
 var app = builder.Build();
 
-DB.InitializeAsync();
-FileServer.Initialize(app.Configuration);
+DB.Initialize();
+AniListService.Start();
 
 app.UseCors("AllowFrontend");
 
+// --- Rate Limiting Middleware ---
 var rateLimitStore = new ConcurrentDictionary<string, RateLimitInfo>();
 
 app.Use(async (context, next) =>
 {
-    var userAgent = context.Request.Headers["User-Agent"].ToString();
     bool hasRakuHonHeader = context.Request.Headers.ContainsKey("RakuHon");
     
-    // If it's NOT Unity AND the RakuHon header is missing, block it
     if (!hasRakuHonHeader)
     {
-        context.Response.StatusCode = StatusCodes.Status404NotFound; // Bad Request
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
     }
     
@@ -80,33 +128,34 @@ app.Use(async (context, next) =>
     }
     
     rateInfo.Requests.Add(now);
-    
     await next();
 });
 
-string secretFilePath = Path.Combine(AppContext.BaseDirectory, "jwt.secret");
+app.UseAuthentication();
+app.UseAuthorization();
 
-if (File.Exists(secretFilePath))
-{
-    Globals.JwtSecret = File.ReadAllText(secretFilePath).Trim();
-}
-else
-{
-    const string allowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    Globals.JwtSecret = System.Security.Cryptography.RandomNumberGenerator.GetString(allowedChars, 64);
+// Map API Endpoints
+app.MapEndpoints();
 
-    File.WriteAllText(secretFilePath, Globals.JwtSecret);
-    Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
-}
+// --- AniList & File Watcher Integration ---
 
-string jwtIssuer = "RakuHon.Server";
-string jwtAudience = "RakuHon.App";
 
-app.MapEndpoints(Globals.JwtSecret, jwtIssuer, jwtAudience);
+Console.WriteLine("Starting initial manga directory scan...");
+await StorageScanner.FullScan();
+Console.WriteLine("Initial scan complete.");
 
-FileWatcher.Start(anilistClient);
+FileWatcher.Start();
 
 app.Run();
+
+var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+
+lifetime.ApplicationStopping.Register(() =>
+{
+    FileWatcher.Stop();
+    AniListService.Stop();
+});
+
 
 public class RateLimitInfo
 {
@@ -115,9 +164,3 @@ public class RateLimitInfo
     public List<DateTime> Requests { get; set; } = new();
     public DateTime BlockedUntil { get; set; } = DateTime.MinValue;
 }
-
-public record UrlResponse(string url);
-public record ErrorResponse(string error);
-public record ErrorRetryResponse(string error, int retryAfter);
-public record MessageResponse(string message);
-public record LoginResponse(string accessToken, string refreshToken, int expiresIn);

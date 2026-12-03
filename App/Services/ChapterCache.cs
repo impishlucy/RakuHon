@@ -15,7 +15,7 @@ public static class ChapterCache
         
         var db = await Database.GetConnectionAsync();
         var files = await db.Table<MangaFile>()
-            .OrderBy(f => f.DownloadedAt)
+            .OrderBy(f => f.LastModified)
             .ToListAsync();
         
         foreach (var file in files)

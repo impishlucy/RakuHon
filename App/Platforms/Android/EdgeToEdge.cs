@@ -1,6 +1,5 @@
 using Android.Views;
 using AndroidX.Core.View;
-using RakuHon.Pages.Settings;
 
 namespace RakuHon;
 

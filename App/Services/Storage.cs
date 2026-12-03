@@ -31,7 +31,7 @@ public static class Storage
         return File.Exists(cbzPath) || Directory.Exists(extractedPath);
     }
     
-    public static async Task<string> DownloadChapterAsync(ApiClient apiClient, int mangaId, int chapter, IProgress<double>? progress = null)
+    public static async Task<string> DownloadChapterAsync(int mangaId, int chapter, IProgress<double>? progress = null)
     {
         var localPath = GetMangaPath(mangaId, chapter);
         
@@ -40,22 +40,22 @@ public static class Storage
             return localPath;
         }
         
-        var downloadedPath = await apiClient.DownloadChapterAsync(mangaId, chapter, progress);
-        if (downloadedPath == null)
+        var downloadedPath = await ApiClient.DownloadChapterAsync(mangaId, chapter, progress);
+        if (downloadedPath.Value == null)
         {
             throw new Exception("Failed to download chapter");
         }
         
-        File.Move(downloadedPath, localPath, overwrite: true);
+        File.Move(downloadedPath.Value, localPath, overwrite: true);
         
         var fileInfo = new FileInfo(localPath);
         var mangaFile = new MangaFile
         {
             MangaId = mangaId,
             ChapterNumber = chapter,
-            LocalPath = localPath,
+            FilePath = localPath,
             FileSizeBytes = fileInfo.Length,
-            DownloadedAt = DateTime.UtcNow
+            LastModified = DateTime.UtcNow
         };
         
         var db = await Database.GetConnectionAsync();

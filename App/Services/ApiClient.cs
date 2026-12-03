@@ -1,215 +1,270 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 
 namespace RakuHon;
 
-public class ApiClient
+// USAGE:
+//   var res = await ApiClient.GetLibraryAsync();
+//   if (res.Error is not null) Show(res.Error.Message);   // res.Error.Code = HTTP status (0 = network/local)
+//   else Use(res.Value);
+//
+// App.xaml.cs:        await ApiClient.Initialize();
+// AppShell.xaml.cs:   if (!ApiClient.IsAuthenticated) { if (await ApiClient.HasSavedCredentialsAsync()) await ApiClient.TryAutoLoginAsync(); else -> setup }
+public static class ApiClient
 {
-    private readonly HttpClient _httpClient;
-    private readonly string _baseUrl;
-    private string? _authToken;
-    
-    public ApiClient(string baseUrl)
+    // ASP.NET Core writes camelCase. Web = camelCase + case-insensitive.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static HttpClient? _http;
+
+    public static bool IsAuthenticated { get; private set; }
+
+    public static bool IsConfigured => !string.IsNullOrWhiteSpace(SettingsService.ServerUrl);
+
+    /// <summary>Call at startup and again after the server URL changes in settings.</summary>
+    public static async Task Initialize()
     {
-        _baseUrl = baseUrl.TrimEnd('/');
-        _httpClient = new HttpClient
+        _http?.Dispose();
+        _http = null;
+
+        var url = SettingsService.ServerUrl;
+        if (!string.IsNullOrWhiteSpace(url))
         {
-            BaseAddress = new Uri(_baseUrl),
-            Timeout = TimeSpan.FromSeconds(30)
-        };
-    }
-    
-    public void SetAuthToken(string? token)
-    {
-        _authToken = token;
-        
-        if (token != null)
-        {
-            _httpClient.DefaultRequestHeaders.Authorization = 
-                new AuthenticationHeaderValue("Bearer", token);
-        }
-        else
-        {
-            _httpClient.DefaultRequestHeaders.Authorization = null;
-        }
-    }
-    
-    public async Task<AuthResponse?> RegisterAsync(string username, string password)
-    {
-        var request = new { username, password };
-        var response = await PostAsync<AuthResponse>("/api/auth/register", request);
-        
-        if (response != null)
-        {
-            SetAuthToken(response.Token);
-        }
-        
-        return response;
-    }
-    
-    public async Task<AuthResponse?> LoginAsync(string username, string password)
-    {
-        var request = new { username, password };
-        var response = await PostAsync<AuthResponse>("/api/auth/login", request);
-        
-        if (response != null)
-        {
-            SetAuthToken(response.Token);
-        }
-        
-        return response;
-    }
-    
-    public async Task<List<LibraryEntryDto>?> GetLibraryAsync()
-    {
-        return await GetAsync<List<LibraryEntryDto>>("/api/library");
-    }
-    
-    public async Task<bool> AddToLibraryAsync(int mangaId, AniObject.MediaEntryStatus status)
-    {
-        var request = new
-        {
-            mangaId,
-            currentChapter = 0,
-            currentPage = 0,
-            score = (int?)null,
-            status
-        };
-        
-        var response = await PostAsync<object>("/api/library", request);
-        return response != null;
-    }
-    
-    public async Task<bool> UpdateProgressAsync(int mangaId, int chapter, int page)
-    {
-        var request = new { chapter, page };
-        var response = await PatchAsync<object>($"/api/library/{mangaId}/progress", request);
-        return response != null;
-    }
-    
-    public async Task<List<MangaDto>?> GetAllMangaAsync()
-    {
-        return await GetAsync<List<MangaDto>>("/api/manga");
-    }
-    
-    public async Task<MangaDto?> GetMangaAsync(int id)
-    {
-        return await GetAsync<MangaDto>($"/api/manga/{id}");
-    }
-    
-    public async Task<List<ChapterDto>?> GetChaptersAsync(int mangaId)
-    {
-        return await GetAsync<List<ChapterDto>>($"/api/manga/{mangaId}/chapters");
-    }
-    
-    public async Task<string?> DownloadChapterAsync(int mangaId, int chapter, IProgress<double>? progress = null)
-    {
-        var url = $"{_baseUrl}/api/manga/{mangaId}/chapters/{chapter}";
-        
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            return null;
-        }
-        
-        var totalBytes = response.Content.Headers.ContentLength ?? -1;
-        var localPath = Path.Combine(FileSystem.CacheDirectory, $"manga_{mangaId}_chapter_{chapter}.cbz");
-        
-        using var contentStream = await response.Content.ReadAsStreamAsync();
-        using var fileStream = File.Create(localPath);
-        
-        var buffer = new byte[8192];
-        var totalRead = 0L;
-        int bytesRead;
-        
-        while ((bytesRead = await contentStream.ReadAsync(buffer)) > 0)
-        {
-            await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
-            totalRead += bytesRead;
-            
-            if (totalBytes > 0 && progress != null)
+            _http = new HttpClient
             {
-                progress.Report((double)totalRead / totalBytes);
-            }
+                BaseAddress = new Uri(url.TrimEnd('/') + "/"),
+                Timeout = TimeSpan.FromSeconds(30)
+            };
         }
-        
-        return localPath;
+
+        var token = await SecureStorageService.GetAuthTokenAsync();
+        IsAuthenticated = !string.IsNullOrEmpty(token);
     }
-    
-    private async Task<T?> GetAsync<T>(string endpoint)
+
+    // ── AUTH ─────────────────────────────────────────────────────────────────
+
+    public static async Task<ApiResult<LoginResponse>> RegisterAsync(string username, string password)
     {
+        var result = await SendAsync<LoginResponse>(
+            HttpMethod.Post, "auth/register", new RegisterRequest(username, password), auth: false);
+
+        if (result.Error is null && result.Value is not null)
+            await SaveSessionAsync(username, password, result.Value.AccessToken);
+
+        return result;
+    }
+
+    public static async Task<ApiResult<LoginResponse>> LoginAsync(string username, string password)
+    {
+        var result = await SendAsync<LoginResponse>(
+            HttpMethod.Post, "auth/login", new LoginRequest(username, password), auth: false);
+
+        if (result.Error is null && result.Value is not null)
+            await SaveSessionAsync(username, password, result.Value.AccessToken);
+
+        return result;
+    }
+
+    public static async Task<bool> HasSavedCredentialsAsync()
+    {
+        var user = SettingsService.UserName;
+        var pass = await SecureStorageService.GetUserPasswordAsync();
+        return !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(pass);
+    }
+
+    /// <summary>Re-login with the stored username + password.</summary>
+    public static async Task<ApiResult<LoginResponse>> TryAutoLoginAsync()
+    {
+        var user = SettingsService.UserName;
+        var pass = await SecureStorageService.GetUserPasswordAsync();
+
+        if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+            return new ApiResult<LoginResponse>(default, new ApiError(0, "No saved credentials."));
+
+        return await LoginAsync(user, pass);
+    }
+
+    public static void LogoutUser()
+    {
+        SecureStorage.RemoveAll();
+        IsAuthenticated = false;
+    }
+
+    private static async Task SaveSessionAsync(string username, string password, string token)
+    {
+        SettingsService.UserName = username;
+        await SecureStorageService.SetUserPasswordAsync(password);
+        await SecureStorageService.SetAuthTokenAsync(token);
+        IsAuthenticated = true;
+    }
+
+    // ── LIBRARY ──────────────────────────────────────────────────────────────
+
+    /// <summary>GET /library — all Manga rows in the user's library.</summary>
+    public static Task<ApiResult<List<Manga>>> GetLibraryAsync()
+        => SendAsync<List<Manga>>(HttpMethod.Get, "library", null, auth: true);
+
+    /// <summary>PATCH /library/{id}/progress — upsert. Adding to library = chapter 0 / page 0.</summary>
+    public static Task<ApiResult<MessageResponse>> AddToLibraryAsync(int mangaId, AniObject.MediaEntryStatus status)
+        => UpdateProgressAsync(mangaId, 0, 0, status);
+
+    public static Task<ApiResult<MessageResponse>> UpdateProgressAsync(
+        int mangaId,
+        int currentChapter,
+        int currentPage,
+        AniObject.MediaEntryStatus status,
+        int? score = null)
+    {
+        var request = new LibraryEntryRequest(mangaId, currentChapter, currentPage, status, score);
+        return SendAsync<MessageResponse>(
+            HttpMethod.Patch, $"library/{mangaId}/progress", request, auth: true);
+    }
+
+    // ── MANGA ────────────────────────────────────────────────────────────────
+
+    public static Task<ApiResult<List<MangaDto>>> GetAllMangaAsync()
+        => SendAsync<List<MangaDto>>(HttpMethod.Get, "manga", null, auth: true);
+
+    public static Task<ApiResult<MangaDto>> GetMangaAsync(int id)
+        => SendAsync<MangaDto>(HttpMethod.Get, $"manga/{id}", null, auth: true);
+
+    public static Task<ApiResult<List<ChapterDto>>> GetChaptersAsync(int mangaId)
+        => SendAsync<List<ChapterDto>>(HttpMethod.Get, $"manga/{mangaId}/chapters", null, auth: true);
+
+    /// <summary>GET /manga/{id}/file/{chapter} — streams the .cbz to CacheDirectory. Value = local path.</summary>
+    public static async Task<ApiResult<string>> DownloadChapterAsync(
+        int mangaId, int chapter, IProgress<double>? progress = null)
+    {
+        if (_http is null)
+            return new ApiResult<string>(default, new ApiError(0, "No server configured."));
+
         try
         {
-            var response = await _httpClient.GetAsync(endpoint);
-            
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"manga/{mangaId}/file/{chapter}");
+            await ApplyAuthAsync(request);
+
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                SetAuthToken(null);
-                return default;
+                await SecureStorageService.ClearAuthTokenAsync();
+                IsAuthenticated = false;
+
+                var raw401 = await response.Content.ReadAsStringAsync();
+                ApiResult<string>? parsed401 = null;
+                try { parsed401 = JsonSerializer.Deserialize<ApiResult<string>>(raw401, Json); }
+                catch { }
+
+                return new ApiResult<string>(default, parsed401?.Error ?? new ApiError(401, "Session expired."));
             }
-            
-            response.EnsureSuccessStatusCode();
-            
-            return await response.Content.ReadFromJsonAsync<T>();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var rawError = await response.Content.ReadAsStringAsync();
+                ApiResult<string>? parsedError = null;
+                try { parsedError = JsonSerializer.Deserialize<ApiResult<string>>(rawError, Json); }
+                catch { }
+
+                var error = parsedError?.Error;
+                if (error is null || string.IsNullOrWhiteSpace(error.Message))
+                    error = new ApiError((int)response.StatusCode, $"Download failed ({(int)response.StatusCode})");
+
+                return new ApiResult<string>(default, error);
+            }
+
+            var totalBytes = response.Content.Headers.ContentLength ?? -1;
+            var localPath = Path.Combine(FileSystem.CacheDirectory, $"manga_{mangaId}_chapter_{chapter}.cbz");
+
+            using var contentStream = await response.Content.ReadAsStreamAsync();
+            using var fileStream = File.Create(localPath);
+
+            var buffer = new byte[8192];
+            var totalRead = 0L;
+            int bytesRead;
+
+            while ((bytesRead = await contentStream.ReadAsync(buffer)) > 0)
+            {
+                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
+                totalRead += bytesRead;
+
+                if (totalBytes > 0)
+                    progress?.Report((double)totalRead / totalBytes);
+            }
+
+            return new ApiResult<string>(localPath);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"GET {endpoint} failed: {ex.Message}");
-            return default;
+            return new ApiResult<string>(default, new ApiError(0, ex.Message));
         }
     }
-    
-    private async Task<T?> PostAsync<T>(string endpoint, object data)
+
+    // ── CORE ─────────────────────────────────────────────────────────────────
+
+    private static async Task ApplyAuthAsync(HttpRequestMessage request)
     {
+        var token = await SecureStorageService.GetAuthTokenAsync();
+        if (!string.IsNullOrEmpty(token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
+    private static async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string endpoint, object? body, bool auth)
+    {
+        if (_http is null)
+            return new ApiResult<T>(default, new ApiError(0, "No server configured."));
+
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(endpoint, data);
-            
+            using var request = new HttpRequestMessage(method, endpoint);
+
+            if (body is not null)
+                request.Content = JsonContent.Create(body, options: Json);
+
+            if (auth)
+                await ApplyAuthAsync(request);
+
+            using var response = await _http.SendAsync(request);
+
+            // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
+            var raw = await response.Content.ReadAsStringAsync();
+            ApiResult<T>? parsed = null;
+            try { parsed = JsonSerializer.Deserialize<ApiResult<T>>(raw, Json); }
+            catch { }
+
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                SetAuthToken(null);
-                return default;
+                if (auth)
+                {
+                    await SecureStorageService.ClearAuthTokenAsync();
+                    IsAuthenticated = false;
+                }
+
+                return new ApiResult<T>(default,
+                    parsed?.Error ?? new ApiError(401, "Invalid credentials or session expired."));
             }
-            
-            response.EnsureSuccessStatusCode();
-            
-            return await response.Content.ReadFromJsonAsync<T>();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var message = parsed?.Error?.Message;
+                if (string.IsNullOrWhiteSpace(message))
+                    message = raw;
+                if (string.IsNullOrWhiteSpace(message))
+                    message = $"Request failed ({(int)response.StatusCode})";
+
+                var code = parsed?.Error?.Code ?? (int)response.StatusCode;
+                return new ApiResult<T>(default, new ApiError(code, message));
+            }
+
+            if (parsed is null)
+                return new ApiResult<T>(default,
+                    new ApiError((int)response.StatusCode, "Empty or invalid response from server."));
+
+            return parsed;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"POST {endpoint} failed: {ex.Message}");
-            return default;
+            return new ApiResult<T>(default, new ApiError(0, ex.Message));
         }
     }
-    
-    private async Task<T?> PatchAsync<T>(string endpoint, object data)
-    {
-        try
-        {
-            var json = JsonSerializer.Serialize(data);
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
-            
-            var response = await _httpClient.PatchAsync(endpoint, content);
-            
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-            {
-                SetAuthToken(null);
-                return default;
-            }
-            
-            response.EnsureSuccessStatusCode();
-            
-            return await response.Content.ReadFromJsonAsync<T>();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"PATCH {endpoint} failed: {ex.Message}");
-            return default;
-        }
-    }
-    
 }

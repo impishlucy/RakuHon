@@ -6,16 +6,35 @@ public partial class AppShell
     {
         InitializeComponent();
 
-        // Not viable, replace with Database thing.
-        AppContext.UserName = Preferences.Get("username", "");
-
-        if ( AppContext.UserName == "")
+        if ( SettingsService.UserName == "")
         {
-            
+            ApiClient.LogoutUser();
             LoadPage.ContentTemplate = new DataTemplate(typeof(SetupPage));
         }
         else
         {
+            var login = ApiClient.TryAutoLoginAsync().GetAwaiter().GetResult();
+
+            if (!login.Success)
+            {
+                if (Connectivity.NetworkAccess == NetworkAccess.Internet)
+                {
+                    if (login.Error != null && login.Error.Code == 401)
+                    {
+                        ApiClient.LogoutUser();
+                        LoadPage.ContentTemplate = new DataTemplate(typeof(SetupPage));
+                    }
+                    else
+                    {
+                        AppContext.IsOffline = true;
+                    }
+                }
+                else
+                {
+                    AppContext.IsOffline = true;
+                }
+            }
+            
             LoadPage.ContentTemplate = new DataTemplate(typeof(MainMenu));
         }
     }

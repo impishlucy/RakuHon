@@ -4,10 +4,9 @@ public static class FileServer
 {
     public static string MangaPath { get; private set; } = string.Empty;
     
-    public static void Initialize(IConfiguration configuration)
+    public static void Initialize()
     {
-        MangaPath = configuration["FileServer:MangaPath"] 
-                    ?? throw new InvalidOperationException("FileServer:MangaPath not configured");
+        MangaPath = Environment.GetEnvironmentVariable("MANGA_PATH") ?? String.Empty;
         
         if (!Directory.Exists(MangaPath))
         {
@@ -20,12 +19,5 @@ public static class FileServer
     public static string GetMangaDirectory(string mangaName)
     {
         return Path.Combine(MangaPath, mangaName);
-    }
-    
-    public static string GetChapterPath(string mangaName, int chapter)
-    {
-        var mangaDir = GetMangaDirectory(mangaName);
-        return Directory.GetFiles(mangaDir, $"*_{chapter:D3}.cbz").FirstOrDefault() 
-               ?? throw new FileNotFoundException($"Chapter {chapter} not found for {mangaName}");
     }
 }

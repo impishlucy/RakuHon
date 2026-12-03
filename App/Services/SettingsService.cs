@@ -2,78 +2,42 @@ namespace RakuHon;
 
 public static class SettingsService
 {
-    private const string ThemeKey = "theme";
-    private const string AutoDownloadKey = "auto_download";
-    private const string CacheSizeKey = "cache_size_gb";
+    public static event Action? Changed;
     
-    public static async Task<AppTheme> GetThemeAsync()
+    public static string UserName
     {
-        var db = await Database.GetConnectionAsync();
-        var setting = await db.FindAsync<Setting>(ThemeKey);
-        return setting != null ? Enum.Parse<AppTheme>(setting.Value) : AppTheme.Light;
+        get => Preferences.Get("username", "");
+        set { Preferences.Set("username", value); Changed?.Invoke(); }
     }
     
-    public static async Task SetThemeAsync(AppTheme theme)
+    public static AppTheme Theme
     {
-        var db = await Database.GetConnectionAsync();
-        var setting = new Setting { Key = ThemeKey, Value = theme.ToString() };
-        
-        var existing = await db.FindAsync<Setting>(ThemeKey);
-        if (existing != null)
-        {
-            await db.UpdateAsync(setting);
-        }
-        else
-        {
-            await db.InsertAsync(setting);
-        }
-        
-        Application.Current!.UserAppTheme = theme;
+        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Light)));
+        set { Preferences.Set("ui_theme", value.ToString().ToLower()); Changed?.Invoke(); }
     }
     
-    public static async Task<bool> GetAutoDownloadAsync()
+    public static bool ExtendBehindNotch
     {
-        var db = await Database.GetConnectionAsync();
-        var setting = await db.FindAsync<Setting>(AutoDownloadKey);
-        return setting != null && bool.Parse(setting.Value);
+        get => Preferences.Get("ui_extend_notch", true);
+        set { Preferences.Set("ui_extend_notch", value); Changed?.Invoke(); }
     }
     
-    public static async Task SetAutoDownloadAsync(bool enabled)
+    public static bool AutoDownload
     {
-        var db = await Database.GetConnectionAsync();
-        var setting = new Setting { Key = AutoDownloadKey, Value = enabled.ToString() };
-        
-        var existing = await db.FindAsync<Setting>(AutoDownloadKey);
-        if (existing != null)
-        {
-            await db.UpdateAsync(setting);
-        }
-        else
-        {
-            await db.InsertAsync(setting);
-        }
+        get => Preferences.Get("auto_download", false);
+        set { Preferences.Set("auto_download", value); Changed?.Invoke(); }
     }
     
-    public static async Task<int> GetCacheSizeGbAsync()
+    public static int CacheSizeGb
     {
-        var db = await Database.GetConnectionAsync();
-        var setting = await db.FindAsync<Setting>(CacheSizeKey);
-        return setting != null ? int.Parse(setting.Value) : 2;
+        get => Preferences.Get("cache_size_gb", 2);
+        set { Preferences.Set("cache_size_gb", value); Changed?.Invoke(); }
+    }
+
+    public static string ServerUrl
+    {
+        get => Preferences.Get("server_url", "");
+        set { Preferences.Set("server_url", value); Changed?.Invoke(); }
     }
     
-    public static async Task SetCacheSizeGbAsync(int sizeGb)
-    {
-        var db = await Database.GetConnectionAsync();
-        var setting = new Setting { Key = CacheSizeKey, Value = sizeGb.ToString() };
-        
-        var existing = await db.FindAsync<Setting>(CacheSizeKey);
-        if (existing != null)
-        {
-            await db.UpdateAsync(setting);
-        }
-        else
-        {
-            await db.InsertAsync(setting);
-        }
-    }
 }
