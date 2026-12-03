@@ -9,7 +9,6 @@ public partial class MainMenu
 
     void OnMenuClicked(object? sender, EventArgs e)
     {
-        if (Shell.Current is { } shell)
-            shell.FlyoutIsPresented = true;
+        
     }
 }

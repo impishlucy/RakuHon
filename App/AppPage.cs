@@ -6,6 +6,12 @@ namespace RakuHon;
 
 public class AppPage : ContentPage
 {
+    public bool IsLight => Application.Current?.RequestedTheme != AppTheme.Dark;
+    public bool IsDark => !IsLight;
+
+    /// Derived pages override this to repaint theme-dependent surfaces (e.g. Skia canvas).
+    protected virtual void OnUiSettingsApplied() { }
+    
     readonly Grid _root = new() { BackgroundColor = Colors.Transparent, SafeAreaEdges = SafeAreaEdges.None };
     readonly Grid _safe = new();
     readonly SwipeGestureRecognizer _swipeBack;
@@ -17,16 +23,17 @@ public class AppPage : ContentPage
 
     public AppPage()
     {
-        var backButton = BuildBackButton();
-        _safe.Children.Add(backButton);
-        _root.Children.Add(_safe);
-
         _swipeBack = new SwipeGestureRecognizer { Direction = SwipeDirection.Right, Threshold = 100 };
         _swipeBack.Swiped += async (_, _) => await GoBackAsync();
 
         ChildAdded += OnContentChildAdded;
         ApplyUiSettings();
         Database.Initialize();
+        
+        if (Application.Current != null)
+        {
+            Application.Current.RequestedThemeChanged += OnThemeChanged;
+        }
     }
 
     void OnContentChildAdded(object? sender, ElementEventArgs e)
@@ -83,6 +90,20 @@ public class AppPage : ContentPage
             _root.GestureRecognizers.Add(_swipeBack);
         else if (!swipe && _root.GestureRecognizers.Contains(_swipeBack))
             _root.GestureRecognizers.Remove(_swipeBack);
+        
+        if (IsLight && DeviceInfo.Current.Platform == DevicePlatform.Android)
+        {
+            var backButton = BuildBackButton();
+            if (!_safe.Children.Contains(backButton))
+            {
+                _safe.Children.Add(backButton);
+                _root.Children.Add(_safe);
+            }
+        }
+        
+        OnPropertyChanged(nameof(IsLight));
+        OnPropertyChanged(nameof(IsDark));
+        OnUiSettingsApplied();
     }
 
     async Task GoBackAsync()
@@ -91,8 +112,6 @@ public class AppPage : ContentPage
             await Navigation.PopModalAsync();
         else if (Navigation.NavigationStack.Count > 1)
             await Navigation.PopAsync();
-        else if (Shell.Current is { } shell)
-            shell.FlyoutIsPresented = true;
     }
 
     Border BuildBackButton()
