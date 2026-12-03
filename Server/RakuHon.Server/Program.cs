@@ -14,7 +14,6 @@ if (FileServer.mangaPath == String.Empty)
     return;
 }
 
-builder.Services.AddSingleton<Database>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNameCaseInsensitive = true;
@@ -28,6 +27,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+
+DB.InitializeAsync();
+FileServer.Initialize(app.Configuration);
 
 app.UseCors("AllowFrontend");
 
@@ -83,25 +85,26 @@ app.Use(async (context, next) =>
 });
 
 string secretFilePath = Path.Combine(AppContext.BaseDirectory, "jwt.secret");
-string jwtKey;
 
 if (File.Exists(secretFilePath))
 {
-    jwtKey = File.ReadAllText(secretFilePath).Trim();
+    Globals.JwtSecret = File.ReadAllText(secretFilePath).Trim();
 }
 else
 {
     const string allowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    jwtKey = System.Security.Cryptography.RandomNumberGenerator.GetString(allowedChars, 64);
+    Globals.JwtSecret = System.Security.Cryptography.RandomNumberGenerator.GetString(allowedChars, 64);
 
-    File.WriteAllText(secretFilePath, jwtKey);
+    File.WriteAllText(secretFilePath, Globals.JwtSecret);
     Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
 }
 
 string jwtIssuer = "RakuHon.Server";
 string jwtAudience = "RakuHon.App";
 
-app.MapEndpoints(jwtKey, jwtIssuer, jwtAudience);
+app.MapEndpoints(Globals.JwtSecret, jwtIssuer, jwtAudience);
+
+FileWatcher.Start(anilistClient);
 
 app.Run();
 

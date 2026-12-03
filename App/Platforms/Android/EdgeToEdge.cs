@@ -12,7 +12,7 @@ public static class EdgeToEdge
         if (window is null)
             return;
 
-        bool extend = UiSettings.ExtendBehindNotch;
+        bool extend = SettingsService.ExtendBehindNotch;
         WindowCompat.SetDecorFitsSystemWindows(window, !extend);
 
         if (OperatingSystem.IsAndroidVersionAtLeast(28))

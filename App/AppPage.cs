@@ -51,7 +51,7 @@ public class AppPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        UiSettings.Changed += ApplyUiSettings;
+        SettingsService.Changed += ApplyUiSettings;
         if (Application.Current is { } app)
             app.RequestedThemeChanged += OnThemeChanged;
         ApplyUiSettings();
@@ -60,7 +60,7 @@ public class AppPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        UiSettings.Changed -= ApplyUiSettings;
+        SettingsService.Changed -= ApplyUiSettings;
         if (Application.Current is { } app)
             app.RequestedThemeChanged -= OnThemeChanged;
     }
@@ -75,7 +75,7 @@ public class AppPage : ContentPage
             ? PresentationMode.NotAnimated
             : PresentationMode.Animated);
         
-        bool extend = UiSettings.ExtendBehindNotch;
+        bool extend = SettingsService.ExtendBehindNotch;
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
         _safe.SafeAreaEdges = extend ? SafeAreaEdges.All : SafeAreaEdges.None;
 

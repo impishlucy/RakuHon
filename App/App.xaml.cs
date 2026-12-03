@@ -1,34 +1,37 @@
-﻿using RakuHon.Pages.Settings;
+﻿namespace RakuHon;
 
-namespace RakuHon;
-
-public partial class App
+public partial class App : Application
 {
     public App()
     {
         InitializeComponent();
-        UserAppTheme = UiSettings.Theme;
-        UiSettings.Changed += OnUiSettingsChanged;
-        RequestedThemeChanged += (_, _) => ApplyAndroidChrome();
+        
+        _ = InitializeAsync();
     }
-
-    void OnUiSettingsChanged()
+    
+    private async Task InitializeAsync()
     {
-        UserAppTheme = UiSettings.Theme;
-        ApplyAndroidChrome();
+        // Load auth token
+        var token = await SecureStorageService.GetAuthTokenAsync();
+        if (token != null)
+        {
+            var apiClient = IPlatformApplication.Current!.Services.GetRequiredService<ApiClient>();
+            apiClient.SetAuthToken(token);
+        }
+        
+        // Apply theme
+        var theme = await SettingsService.GetThemeAsync();
+        UserAppTheme = theme;
+        
+        // Enforce cache limits
+        _ = Task.Run(async () =>
+        {
+            await ChapterCache.EnforceCacheLimitAsync();
+        });
     }
-
-    static void ApplyAndroidChrome()
-    {
-#if ANDROID
-        if (Platform.CurrentActivity is { } activity)
-            MainThread.BeginInvokeOnMainThread(() => EdgeToEdge.Apply(activity));
-#endif
-    }
-
+    
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(new AppShell());
-        return window;
+        return new Window(new AppShell());
     }
 }

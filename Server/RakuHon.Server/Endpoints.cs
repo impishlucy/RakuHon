@@ -1,214 +1,204 @@
-using Microsoft.IdentityModel.Tokens;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
-using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 
-namespace RakuHon;
+namespace RakuHon.Server;
 
 public static class Endpoints
 {
-    private record AuthRequest(string username, string password);
-    
-    private static readonly HttpClient _httpClient = new();
-    
-    private static readonly JsonSerializerOptions _jsonOptions = new() 
-    { 
-        PropertyNameCaseInsensitive = true 
-    };
-
-    public static void MapEndpoints(this WebApplication app, string jwtKey, string jwtIssuer, string jwtAudience)
+    public static void MapEndpoints(this WebApplication app)
     {
-        var api = app.MapGroup("");
-        
-        // Documentation for Developemt reminders:
-        // POST (MapPost) = Parameters are only json from the Body
-        // GET (MapGet) = Parameters can be from the url e.g. /meow/{id} or/and from the Query e.g. ?token=xyz
-        // PATCH (MapPatch) = Parameters can be from the url e.g. /meow/{id} or/and json from the Body
-        // DELETE (MapDelete) = Parameters are only from the url e.g. /meow/{id}
-        
-        api.MapPost("/login", async (HttpContext ctx, AuthRequest authRequest) =>
+        // Authentication endpoints
+        app.MapPost("/api/auth/register", async (RegisterRequest request) =>
         {
-            // Check if there is one user in the db and if not, send a error like "not ready".
-            
-            if (string.IsNullOrEmpty(authRequest.username) || string.IsNullOrEmpty(authRequest.password))
+            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
-                return Results.StatusCode(412);
+                return Results.BadRequest("Username and password are required");
             }
             
-            // Hash and compare against hashed pw in db here.
+            if (request.Password.Length < 8)
+            {
+                return Results.BadRequest("Password must be at least 8 characters");
+            }
             
-            var jwtToken = GenerateJwtToken(authRequest.username, jwtKey, jwtIssuer, jwtAudience);
-            var refreshToken = GenerateRefreshToken();
+            var existingUser = await Database.GetUserByUsernameAsync(request.Username);
+            if (existingUser != null)
+            {
+                return Results.Conflict("Username already exists");
+            }
             
-            return Results.Ok(new LoginResponse(jwtToken, refreshToken, 3600));
+            var passwordHash = PasswordHasher.HashPassword(request.Password);
+            var userId = await Database.CreateUserAsync(request.Username, passwordHash);
+            
+            var token = JwtTokenGenerator.GenerateToken(userId, request.Username);
+            
+            return Results.Ok(new AuthResponse(token, userId, request.Username));
         });
         
-        api.MapPost("/register", async (HttpContext ctx, AuthRequest authRequest) =>
+        app.MapPost("/api/auth/login", async (LoginRequest request) =>
         {
-            
-            if (string.IsNullOrEmpty(authRequest.username) || string.IsNullOrEmpty(authRequest.password))
-            {
-                return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
-            }
-            
-            // DB check here if one account exists, if not skip other checks.
-            
-            // Otherwise check if server settings are set to enable registrations.
-
-            if (authRequest.username.Length < 24)
-            {
-                return Results.StatusCode(StatusCodes.Status406NotAcceptable);
-            }
-            
-            
-            
-            // Hash and save hashed pw in db here.
-            
-            var jwtToken = GenerateJwtToken(authRequest.username, jwtKey, jwtIssuer, jwtAudience);
-            var refreshToken = GenerateRefreshToken();
-            
-            return Results.Ok(new LoginResponse(jwtToken, refreshToken, 3600));
-        });
-        
-        api.AddEndpointFilter(async (ctx, next) =>
-        {
-            var path = ctx.HttpContext.Request.Path.Value;
-            if (path != null && path.EndsWith("/login"))
-            {
-                return await next(ctx);
-            }
-
-            var authHeader = ctx.HttpContext.Request.Headers["Authorization"].ToString();
-            
-            if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
+            var user = await Database.GetUserByUsernameAsync(request.Username);
+            if (user == null)
             {
                 return Results.Unauthorized();
             }
             
-            var token = authHeader.Substring("Bearer ".Length).Trim();
-            
-            // ONLY catch JWT validation errors here. 
-            // DO NOT wrap 'await next(ctx)' in this try/catch, or endpoint crashes will be masked as 401s!
-            ClaimsPrincipal? principal = null;
-            try
-            {
-                principal = ValidateJwtToken(token, jwtKey, jwtIssuer, jwtAudience);
-            }
-            catch
+            if (!PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
             {
                 return Results.Unauthorized();
             }
-
-            if (principal == null) return Results.Unauthorized();
-
-            ctx.HttpContext.Items["User"] = principal;
             
-            var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var newToken = userId != null ? GenerateJwtToken(userId, jwtKey, jwtIssuer, jwtAudience) : null;
+            await Database.UpdateLastLoginAsync(user.Id);
             
-            // Execute the endpoint logic safely
-            var result = await next(ctx);
+            var token = JwtTokenGenerator.GenerateToken(user.Id, user.Username);
             
-            if (newToken != null && result is IResult)
-            {
-                ctx.HttpContext.Response.Headers["X-New-Token"] = newToken;
-            }
-            
-            return result;
+            return Results.Ok(new AuthResponse(token, user.Id, user.Username));
         });
         
-        api.MapGet("/test/{id}", async (Database db, int id, string token) =>
+        // Library endpoints (protected)
+        var library = app.MapGroup("/api/library").RequireAuthorization();
+        
+        library.MapGet("/", async (HttpContext context) =>
         {
-            try
+            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            if (userId == null)
             {
-                // var data = await Database.Result
-                return Results.Ok();
+                return Results.Unauthorized();
             }
-            catch (Exception ex)
-            {
-                return Results.Json(new ErrorResponse($"Database error: {ex.Message}"), statusCode: 500);
-            }
-        });
-
-        api.MapPut("/update/test", (HttpContext ctx, Database db) =>
-        {
             
+            var entries = await Database.GetLibraryByUserIdAsync(userId.Value);
+            return Results.Ok(entries);
         });
         
-    }
-    
-    private static string? GetUserId(HttpContext ctx) =>
-        (ctx.Items["User"] as ClaimsPrincipal)?.FindFirst(ClaimTypes.NameIdentifier)?.Value; 
+        library.MapPost("/", async (HttpContext context, [FromBody] LibraryEntryRequest request) =>
+        {
+            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            if (userId == null)
+            {
+                return Results.Unauthorized();
+            }
+            
+            var manga = await Database.GetMangaByIdAsync(request.MangaId);
+            if (manga == null)
+            {
+                return Results.NotFound("Manga not found");
+            }
+            
+            await Database.UpsertLibraryEntryAsync(
+                userId.Value, 
+                request.MangaId, 
+                request.CurrentChapter, 
+                request.CurrentPage, 
+                request.Status, 
+                request.Score);
+            
+            return Results.Ok();
+        });
         
-    private static async Task<IResult> HandleUpdate<T>(HttpContext ctx, Database db, Func<Database, T, Task<bool>> update)
-    {
-        if (GetUserId(ctx) == null) return Results.Unauthorized();
-        using var reader = new StreamReader(ctx.Request.Body);
-        var body = await reader.ReadToEndAsync();
+        library.MapPatch("/{mangaId:int}/progress", async (HttpContext context, int mangaId, [FromBody] ProgressRequest request) =>
+        {
+            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            if (userId == null)
+            {
+                return Results.Unauthorized();
+            }
+            
+            var entry = (await Database.GetLibraryByUserIdAsync(userId.Value))
+                .FirstOrDefault(e => e.MangaId == mangaId);
+            
+            if (entry == null)
+            {
+                return Results.NotFound("Library entry not found");
+            }
+            
+            await Database.UpdateProgressAsync(userId.Value, mangaId, request.Chapter, request.Page);
+            
+            return Results.Ok();
+        });
         
+        library.MapDelete("/{mangaId:int}", async (HttpContext context, int mangaId) =>
+        {
+            var userId = await AuthMiddleware.GetUserIdAsync(context);
+            if (userId == null)
+            {
+                return Results.Unauthorized();
+            }
+            
+            // Implementation would delete the library entry
+            return Results.Ok();
+        });
         
-        T? payload;
-        try
+        // Manga endpoints (public)
+        app.MapGet("/api/manga", async () =>
         {
-            payload = JsonSerializer.Deserialize<T>(body, _jsonOptions);
-        }
-        catch (Exception ex)
-        {
-            // If JSON parsing fails, return a 400 Bad Request with the exact reason 
-            // so you can see it in the browser network tab instead of a 500/401.
-            return Results.BadRequest(new ErrorResponse($"JSON Deserialization failed: {ex.Message}"));
-        }
-
-        if (payload == null) return Results.BadRequest(new ErrorResponse("Invalid request body"));
+            var manga = await Database.GetAllMangaAsync();
+            return Results.Ok(manga.Select(m => new MangaDto
+            {
+                Id = m.Id,
+                Title = m.Title,
+                Author = m.Author,
+                TotalChapters = m.TotalChapters,
+                CoverImageUrl = m.CoverImageUrl,
+                Description = m.Description,
+                Status = m.Status
+            }));
+        });
         
-        var success = await update(db, payload);
-        return success
-            ? Results.Ok(new MessageResponse("Updated successfully"))
-            : Results.Json(new ErrorResponse("Update failed"), statusCode: 500);
-    }
-    
-    private static string GenerateJwtToken(string userId, string key, string issuer, string audience)
-    {
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-        var claims = new[]
+        app.MapGet("/api/manga/{id:int}", async (int id) =>
         {
-            new Claim(ClaimTypes.NameIdentifier, userId),
-            new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
-            new Claim(JwtRegisteredClaimNames.Exp, DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
-        };
-        var token = new JwtSecurityToken(issuer, audience, claims, null, DateTime.UtcNow.AddHours(1), credentials);
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
-    
-    private static string GenerateRefreshToken()
-    {
-        return Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
-    }
-    
-    private static ClaimsPrincipal? ValidateJwtToken(string token, string key, string issuer, string audience)
-    {
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var validationParameters = new TokenValidationParameters
+            var manga = await Database.GetMangaByIdAsync(id);
+            if (manga == null)
+            {
+                return Results.NotFound();
+            }
+            
+            return Results.Ok(new MangaDto
+            {
+                Id = manga.Id,
+                Title = manga.Title,
+                Author = manga.Author,
+                TotalChapters = manga.TotalChapters,
+                CoverImageUrl = manga.CoverImageUrl,
+                Description = manga.Description,
+                Status = manga.Status
+            });
+        });
+        
+        app.MapGet("/api/manga/{id:int}/chapters", async (int id) =>
         {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
-            ValidateIssuer = true,
-            ValidIssuer = issuer,
-            ValidateAudience = true,
-            ValidAudience = audience,
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero
-        };
-        try
+            var files = await Database.GetFilesByMangaIdAsync(id);
+            return Results.Ok(files.Select(f => new ChapterDto
+            {
+                ChapterNumber = f.ChapterNumber,
+                FileSizeBytes = f.FileSizeBytes,
+                LastModified = f.LastModified
+            }));
+        });
+        
+        app.MapGet("/api/manga/{id:int}/chapters/{chapter:int}", async (HttpContext context, int id, int chapter) =>
         {
-            var principal = tokenHandler.ValidateToken(token, validationParameters, out _);
-            return principal;
-        }
-        catch
-        {
-            return null;
-        }
+            var file = await Database.GetFileByMangaAndChapterAsync(id, chapter);
+            if (file == null)
+            {
+                return Results.NotFound("Chapter not found");
+            }
+            
+            if (!File.Exists(file.FilePath))
+            {
+                return Results.NotFound("File not found on disk");
+            }
+            
+            var fileInfo = new FileInfo(file.FilePath);
+            
+            context.Response.ContentType = "application/vnd.comicbook+zip";
+            context.Response.ContentLength = fileInfo.Length;
+            context.Response.Headers.ContentDisposition = $"attachment; filename=\"{Path.GetFileName(file.FilePath)}\"";
+            context.Response.Headers.AcceptRanges = "bytes";
+            
+            using var fileStream = fileInfo.OpenRead();
+            await fileStream.CopyToAsync(context.Response.Body);
+            
+            return Results.Empty;
+        });
     }
 }
+
+public record LibraryEntryRequest(int MangaId, int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);

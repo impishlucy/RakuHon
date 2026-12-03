@@ -1,0 +1,109 @@
+using MySqlConnector;
+
+namespace RakuHon;
+
+public static class DB
+{
+    private static readonly string ConnectionString;
+    
+    static DB()
+    {
+        var builder = new MySqlConnectionStringBuilder
+        {
+            Server = "127.0.0.1",
+            Database = "rakuhon",
+            UserID = "rakuhon",
+            Password = "rakuhon",
+            Port = 3306,
+            Pooling = true,
+            MinimumPoolSize = 0,
+            MaximumPoolSize = 100,
+            ConnectionTimeout = 10
+        };
+        ConnectionString = builder.ConnectionString;
+    }
+    
+    public static MySqlConnection GetConnection()
+    {
+        return new MySqlConnection(ConnectionString);
+    }
+
+    public static void InitializeAsync()
+    {
+        using var connection = GetConnection();
+        connection.Open();
+        
+        // Check if tables exist
+        var tableCheck = @"
+            SELECT COUNT(*) 
+            FROM information_schema.tables 
+            WHERE table_schema = DATABASE() 
+            AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles')";
+        
+        using var checkCmd = new MySqlCommand(tableCheck, connection);
+        var tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
+        
+        if (tableCount == 4)
+        {
+            Console.WriteLine("DB tables already exist");
+            return;
+        }
+        
+        // Create tables
+        var createTables = @"
+            CREATE TABLE IF NOT EXISTS Users (
+                Id INT AUTO_INCREMENT PRIMARY KEY,
+                Username VARCHAR(50) NOT NULL UNIQUE,
+                PasswordHash VARCHAR(255) NOT NULL,
+                CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                LastLoginAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            
+            CREATE TABLE IF NOT EXISTS Manga (
+                Id INT PRIMARY KEY,
+                Title VARCHAR(200) NOT NULL,
+                Author VARCHAR(500),
+                TotalChapters INT,
+                CoverImageUrl VARCHAR(1000),
+                Description TEXT,
+                Status VARCHAR(50) NOT NULL,
+                StoragePath VARCHAR(500),
+                LastUpdated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            
+            CREATE TABLE IF NOT EXISTS LibraryEntries (
+                Id INT AUTO_INCREMENT PRIMARY KEY,
+                UserId INT NOT NULL,
+                MangaId INT NOT NULL,
+                CurrentChapter INT NOT NULL DEFAULT 0,
+                CurrentPage INT NOT NULL DEFAULT 0,
+                Score INT,
+                Status VARCHAR(50) NOT NULL,
+                StartedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                LastReadAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,
+                FOREIGN KEY (MangaId) REFERENCES Manga(Id) ON DELETE CASCADE,
+                UNIQUE KEY unique_user_manga (UserId, MangaId)
+            );
+            
+            CREATE TABLE IF NOT EXISTS MangaFiles (
+                Id INT AUTO_INCREMENT PRIMARY KEY,
+                MangaId INT NOT NULL,
+                ChapterNumber INT NOT NULL,
+                FilePath VARCHAR(500) NOT NULL,
+                FileSizeBytes BIGINT NOT NULL,
+                LastModified DATETIME NOT NULL,
+                FOREIGN KEY (MangaId) REFERENCES Manga(Id) ON DELETE CASCADE,
+                UNIQUE KEY unique_manga_chapter (MangaId, ChapterNumber)
+            );
+        ";
+        
+        using var createCmd = new MySqlCommand(createTables, connection);
+        createCmd.ExecuteNonQuery();
+        
+        Console.WriteLine("DB tables created successfully");
+        
+        connection.Close();
+    }
+}
+
