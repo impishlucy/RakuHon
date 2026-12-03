@@ -3,12 +3,15 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
 
+	<queries>
+		<package android:name="com.discord" />
+	</queries>
+
 	<application android:allowBackup="true"
 				 android:icon="@mipmap/appicon"
 				 android:roundIcon="@mipmap/appicon_round"
 				 android:supportsRtl="true">
 
-		<!-- FIXED: 'authentication' instead of 'controls' -->
 		<activity android:name="microsoft.maui.authentication.WebAuthenticatorCallbackActivity"
 				  android:exported="true">
 			<intent-filter>
@@ -16,6 +19,16 @@
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="rakuhon" android:host="auth" />
+			</intent-filter>
+		</activity>
+
+		<activity android:name="com.discord.socialsdk.AuthenticationActivity"
+				  android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="discord-1577803582839849020" />
 			</intent-filter>
 		</activity>
 	</application>

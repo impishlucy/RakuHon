@@ -34,7 +34,7 @@ public static class AniListAuth
         }
     }
 
-    public static string? GetToken()
+    public static string GetToken()
     {
         return Preferences.Get("anilist_token", "");
     }

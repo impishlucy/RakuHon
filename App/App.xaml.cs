@@ -29,17 +29,6 @@ public partial class App
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(new AppShell());
-#if WINDOWS
-        window.HandlerChanged += (_, _) =>
-        {
-            if (window.Handler?.PlatformView is Microsoft.Maui.MauiWinUIWindow native)
-            {
-                native.ExtendsContentIntoTitleBar = true;
-                if (native.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
-                    presenter.Maximize();
-            }
-        };
-#endif
         return window;
     }
 }
