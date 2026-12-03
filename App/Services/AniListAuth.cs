@@ -16,8 +16,7 @@ public static class AniListAuth
 
             if (result.Properties.TryGetValue("access_token", out var token))
             {
-                // FIXED: Preferences.Get/Set (No .Default)
-                Preferences.Set("anilist_token", token);
+                AppContext.AnilistToken = token;
                 return token;
             }
 

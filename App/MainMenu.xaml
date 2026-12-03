@@ -8,8 +8,8 @@
     <Grid RowDefinitions="Auto,*">
         <Grid Padding="16,12" ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <Button Text="☰"
-                    Style="{StaticResource MenuButton}"
-                    Clicked="OnMenuClicked"
+                    Style="{StaticResource SettingsButton}"
+                    Clicked="OnSettingsClicked"
                     SemanticProperties.Description="Open menu"/>
             <Label Grid.Column="1"
                    Text="RakuHon"

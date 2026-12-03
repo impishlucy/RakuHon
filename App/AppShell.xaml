@@ -8,12 +8,12 @@
     FlyoutBehavior="Disabled"
     Title="RakuHon"
     NavBarIsVisible="False">
-
-    <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:MainMenu}" />
     
     <ShellContent
         Title="Home"
         x:Name="LoadPage"
         Route="Main" />
+    
+    <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:MainMenu}" />
 
 </Shell>

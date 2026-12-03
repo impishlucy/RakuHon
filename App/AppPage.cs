@@ -6,19 +6,17 @@ namespace RakuHon;
 
 public class AppPage : ContentPage
 {
-    public bool IsLight => Application.Current?.RequestedTheme != AppTheme.Dark;
-    public bool IsDark => !IsLight;
 
     /// Derived pages override this to repaint theme-dependent surfaces (e.g. Skia canvas).
     protected virtual void OnUiSettingsApplied() { }
     
-    readonly Grid _root = new() { BackgroundColor = Colors.Transparent, SafeAreaEdges = SafeAreaEdges.None };
-    readonly Grid _safe = new();
+    readonly static Grid _root = new() { BackgroundColor = Colors.Transparent, SafeAreaEdges = SafeAreaEdges.None };
+    readonly static Grid _safe = new();
     readonly SwipeGestureRecognizer _swipeBack;
     View? _content;
     bool _wrapping;
 
-    public bool AllowSwipeBack { get; set; } = true;
+   
     protected Grid RootLayer => _root;
 
     public AppPage()
@@ -71,7 +69,7 @@ public class AppPage : ContentPage
 
     void ApplyUiSettings()
     {
-        bool light = Application.Current?.RequestedTheme == AppTheme.Light;
+        bool light = Application.Current?.RequestedTheme != AppTheme.Dark;
 
         Shell.SetPresentationMode(this, light
             ? PresentationMode.NotAnimated
@@ -81,8 +79,7 @@ public class AppPage : ContentPage
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
         _safe.SafeAreaEdges = extend ? SafeAreaEdges.All : SafeAreaEdges.None;
 
-        bool swipe = AllowSwipeBack
-                     && UiSettings.SwipeBackGesture
+        bool swipe = AppContext.AllowSwipeBack
                      && (DeviceInfo.Platform == DevicePlatform.Android || DeviceInfo.Platform == DevicePlatform.iOS)
                      && Application.Current?.RequestedTheme == AppTheme.Dark;
 
@@ -90,19 +87,10 @@ public class AppPage : ContentPage
             _root.GestureRecognizers.Add(_swipeBack);
         else if (!swipe && _root.GestureRecognizers.Contains(_swipeBack))
             _root.GestureRecognizers.Remove(_swipeBack);
+
         
-        if (IsLight && DeviceInfo.Current.Platform == DevicePlatform.Android)
-        {
-            var backButton = BuildBackButton();
-            if (!_safe.Children.Contains(backButton))
-            {
-                _safe.Children.Add(backButton);
-                _root.Children.Add(_safe);
-            }
-        }
-        
-        OnPropertyChanged(nameof(IsLight));
-        OnPropertyChanged(nameof(IsDark));
+        OnPropertyChanged(nameof(AppContext.IsLight));
+        OnPropertyChanged(nameof(AppContext.IsDark));
         OnUiSettingsApplied();
     }
 
@@ -114,8 +102,16 @@ public class AppPage : ContentPage
             await Navigation.PopAsync();
     }
 
+    public void CreateBackButton()
+    {
+        var backButton = BuildBackButton();
+        _safe.Children.Add(backButton);
+        _root.Children.Add(_safe);
+    }
+
     Border BuildBackButton()
     {
+        
         var glyph = new Label
         {
             Text = "‹",

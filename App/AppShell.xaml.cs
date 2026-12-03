@@ -6,8 +6,12 @@ public partial class AppShell
     {
         InitializeComponent();
 
-        if (Preferences.Get("username", "") == "")
+        // Not viable, replace with Database thing.
+        AppContext.UserName = Preferences.Get("username", "");
+
+        if ( AppContext.UserName == "")
         {
+            
             LoadPage.ContentTemplate = new DataTemplate(typeof(SetupPage));
         }
         else
