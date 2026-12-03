@@ -356,7 +356,6 @@
 <li>Metadata comes from AniList and is matched on folder names, so naming matters and non manga content gets nothing.</li>
 <li>Every series needs its own parent folder. Loose files in the root are ignored.</li>
 <li>No Comic Info -> No <code>ComicInfo.xml</code> parsing.</li>
-<li>The Linux based client is provided as is, without much support.</li>
 <li>E-ink behaviour is not tested on real hardware.</li>
 <li>No DRM support and no sources.</li>
 <li>English only, with no localisation planned.</li>
