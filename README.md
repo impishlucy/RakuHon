@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="App/Resources/AppIcon/appicon.png" alt="RakuHon temporary icon" width="150" />
+<img src="App/Resources/AppIcon/appicon.png" alt="RakuHon temporary icon" width="100" />
 
 <h1>RakuHon</h1>
 
