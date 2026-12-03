@@ -6,7 +6,7 @@ public static class UiSettings
 
     public static AppTheme Theme
     {
-        get => Enum.Parse<AppTheme>(Preferences.Default.Get("ui_theme", nameof(AppTheme.Unspecified)));
+        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Unspecified)));
         set { Preferences.Set("ui_theme", value.ToString()); Changed?.Invoke(); }
     }
 
