@@ -33,12 +33,11 @@
 
 <h3>Where it fits</h3>
 
-<p>Made with e-readers in mind, untested on them. I do not own the hardware, so Reports from owners are very welcome.</p>
-<p><em><ins>Info: Linux based devices are not supported.</ins></em></p>
-
 <p>While current Manga servers already do self-hosted manga well; their UI is Browser based,<br>which needs a modern browser (not compatible with E-Readers) and don't work offline.</p>
 
 <p>Thats why I started RakuHon, cuz I wanted a native app instead of a web reader.<br>E-Reader support & Offline reading is the default here, rather than something you have to set up.</p>
+
+<p><em><ins>Info: Linux based devices are not supported.</ins></em></p>
 
 <table>
 <tr>
