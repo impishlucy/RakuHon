@@ -142,13 +142,11 @@
 
 <div align="center">
 <h2>Disclaimer</h2>
-
-<p>RakuHon does not provide, host, scrape or download licensed works. It ships without content.</p>
 </div>
 
 <ul>
-<li>What you put in your library is <u>not</u> my responsibility.</li>
-<li>DRM protected content are <u>not</u> supported and will not be.</li>
+<li>RakuHon does not provide, host, scrape or download licensed works. It ships without content.</li>
+<li>What you put in your library is <u>not</u> the responsibility of the project maintainer's.</li>
 <li>The project is <u>not</u> affiliated with any forks, im <u>not</u> responsible for their changes.</li>
 <li>NO VIBECODE ! This project is made by me, AI is only used for mundane tasks (like boilerplate code, skeletons, etc).
 <li>The license is <u>non-commercial</u>. See <a href="#license-and-attribution">License and attribution</a>.</li>
