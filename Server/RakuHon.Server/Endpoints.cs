@@ -87,7 +87,7 @@ public static class Endpoints
                 return Results.Unauthorized();
             
             await Database.RemoveUserAsync(userId);
-            return Results.Ok();
+            return Results.Ok(true);
         });
 
         // Library endpoint
@@ -101,7 +101,7 @@ public static class Endpoints
                 return Results.Unauthorized();
 
             var entries = await Database.GetAllMangaAsync();
-            return Results.Ok(new ApiResult<IEnumerable<Manga>>(entries));
+            return Results.Ok(new ApiResult<List<Manga>>(entries));
         });
         
         library.MapGet("/entries", async (HttpContext context) =>
@@ -117,9 +117,9 @@ public static class Endpoints
         library.MapPatch("/rescan", async (HttpContext context) =>
         {
             var userId = await AuthMiddleware.GetUserId(context);
-            if (userId == null)
+            if (userId is not 1)
                 return Results.Unauthorized();
-            
+
             await AniListService.RescanMangaMetadata();
             
             return Results.Ok();
@@ -157,29 +157,7 @@ public static class Endpoints
             if (mangaResult == null)
                 return Results.NotFound();
 
-            return Results.Ok(new ApiResult<MangaDto>(new MangaDto
-            {
-                Id = mangaResult.Id,
-                Title = mangaResult.Title,
-                Author = mangaResult.Author,
-                TotalChapters = mangaResult.TotalChapters,
-                CoverImageUrl = mangaResult.CoverImageUrl,
-                Description = mangaResult.Description,
-                Status = mangaResult.Status
-            }));
-        });
-
-        manga.MapGet("/{id:int}/chapters", async (HttpContext context, int id) =>
-        {
-            var userId = await AuthMiddleware.GetUserId(context);
-            if (userId == null)
-                return Results.Unauthorized();
-            
-            var files = await Database.GetFilesByMangaIdAsync(id);
-            return Results.Ok(new ApiResult<IEnumerable<ChapterDto>>(files.Select(f => new ChapterDto
-            {
-                ChapterNumber = f.ChapterNumber
-            })));
+            return Results.Ok(new ApiResult<Manga>(mangaResult));
         });
 
         manga.MapGet("/{id:int}/file/{chapter:int}", async (HttpContext context, int id, int chapter) =>

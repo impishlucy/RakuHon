@@ -2,7 +2,7 @@ using SQLite;
 
 namespace RakuHon;
 
-// --- ENTITIES ---
+// --- CLASSES ---
 
 [Table("Users")]
 public class User
@@ -87,38 +87,7 @@ public class MangaFile
     [MaxLength(500)]
     public string FilePath { get; set; } = string.Empty;
 
-    public long FileSizeBytes { get; set; }
-
     public DateTime LastModified { get; set; }
-}
-
-// --- DTOs ---
-
-public class MangaDto
-{
-    public int Id { get; init; }
-    public string Title { get; init; } = string.Empty;
-    public string? Author { get; init; }
-    public int? TotalChapters { get; init; }
-    public string? CoverImageUrl { get; init; }
-    public string? Description { get; init; }
-    public AniObject.MediaStatus Status { get; init; }
-}
-
-public class LibraryEntryDto
-{
-    public int MangaId { get; init; }
-    public string MangaTitle { get; init; } = string.Empty;
-    public int CurrentChapter { get; init; }
-    public int CurrentPage { get; init; }
-    public int? Score { get; init; }
-    public AniObject.MediaEntryStatus Status { get; init; }
-    public DateTime LastReadAt { get; init; }
-}
-
-public class ChapterDto
-{
-    public int ChapterNumber { get; init; }
 }
 
 // --- API REQUESTS & RESPONSES ---
@@ -126,17 +95,12 @@ public class ChapterDto
 public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
 public record RegisterRequest(string Username, string Password);
 public record LoginRequest(string Username, string Password);
-public record LibraryEntryRequest(int MangaId, int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
+public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
 
-public record ErrorResponse(string Error);
 public record ErrorRetryResponse(string Error, int RetryAfter);
 public record MessageResponse(string Message);
-public record UrlResponse(string Url);
 
 // --- CLIENT RESULT WRAPPER ---
 
-public record ApiError(int Code, string Message);
-public record ApiResult<T>(T? Value, ApiError? Error = null)
-{
-    public bool Success => Error is null;
-}
+public record ApiError(string Message);
+public record ApiResult<T>(T? Value, ApiError? Error = null);

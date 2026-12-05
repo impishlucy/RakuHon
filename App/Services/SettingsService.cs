@@ -28,10 +28,10 @@ public static class SettingsService
         set { Preferences.Set("auto_download", value); Changed?.Invoke(); }
     }
     
-    public static int CacheSizeGb
+    public static int ChapterSize
     {
-        get => Preferences.Get("cache_size_gb", 2);
-        set { Preferences.Set("cache_size_gb", value); Changed?.Invoke(); }
+        get => Preferences.Get("cache_size", 5);
+        set { Preferences.Set("cache_size", value); Changed?.Invoke(); }
     }
 
     public static string ServerUrl

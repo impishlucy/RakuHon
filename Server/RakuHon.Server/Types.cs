@@ -85,26 +85,8 @@ public class MangaFile
 
     [Required, MaxLength(500)]
     public string FilePath { get; set; } = string.Empty;
-
+    
     public DateTime LastModified { get; set; }
-}
-
-// --- DTOs ---
-
-public class MangaDto
-{
-    public int Id { get; init; }
-    public string Title { get; init; } = string.Empty;
-    public string? Author { get; init; }
-    public int? TotalChapters { get; init; }
-    public string? CoverImageUrl { get; init; }
-    public string? Description { get; init; }
-    public AniObject.MediaStatus Status { get; init; }
-}
-
-public class ChapterDto
-{
-    public int ChapterNumber { get; init; }
 }
 
 // --- API REQUESTS & RESPONSES ---

@@ -2,8 +2,7 @@ namespace RakuHon;
 
 public static class Storage
 {
-    public static string MangaDirectory => Path.Combine(FileSystem.AppDataDirectory, "manga");
-    public static string CacheDirectory => FileSystem.CacheDirectory;
+    private static string MangaDirectory => Path.Combine(FileSystem.AppDataDirectory, "manga");
     
     static Storage()
     {
@@ -15,137 +14,112 @@ public static class Storage
     
     public static string GetMangaPath(int mangaId, int chapter)
     {
-        return Path.Combine(MangaDirectory, $"manga_{mangaId}_chapter_{chapter}.cbz");
+        return Path.Combine(MangaDirectory, mangaId.ToString(), $"chapter_{chapter}.cbz");
     }
     
-    public static string GetExtractedPath(int mangaId, int chapter)
+    public static string GetMangaReadingPath(int mangaId, int chapter)
     {
-        return Path.Combine(MangaDirectory, $"manga_{mangaId}_chapter_{chapter}");
+        return Path.Combine(FileSystem.CacheDirectory, mangaId.ToString(), chapter.ToString());
     }
     
-    public static bool HasChapter(int mangaId, int chapter)
+    public static async Task<bool> HasChapter(int mangaId, int chapter)
     {
-        var cbzPath = GetMangaPath(mangaId, chapter);
-        var extractedPath = GetExtractedPath(mangaId, chapter);
-        
-        return File.Exists(cbzPath) || Directory.Exists(extractedPath);
-    }
-    
-    public static async Task<string> DownloadChapterAsync(int mangaId, int chapter, IProgress<double>? progress = null)
-    {
-        var localPath = GetMangaPath(mangaId, chapter);
-        
-        if (File.Exists(localPath))
-        {
-            return localPath;
-        }
-        
-        var downloadedPath = await ApiClient.DownloadChapterAsync(mangaId, chapter, progress);
-        if (downloadedPath.Value == null)
-        {
-            throw new Exception("Failed to download chapter");
-        }
-        
-        File.Move(downloadedPath.Value, localPath, overwrite: true);
-        
-        var fileInfo = new FileInfo(localPath);
-        var mangaFile = new MangaFile
-        {
-            MangaId = mangaId,
-            ChapterNumber = chapter,
-            FilePath = localPath,
-            FileSizeBytes = fileInfo.Length,
-            LastModified = DateTime.UtcNow
-        };
-        
         var db = await Database.GetConnectionAsync();
-        await db.InsertOrReplaceAsync(mangaFile);
         
-        return localPath;
+        var file = await db.Table<MangaFile>()
+            .Where(x => x.MangaId == mangaId && x.ChapterNumber == chapter).FirstOrDefaultAsync();
+        
+        return File.Exists(file.FilePath);
     }
     
-    public static async Task<string[]> GetChapterPagesAsync(int mangaId, int chapter)
+    public static async Task<string?> DownloadChapterAsync(int mangaId, int chapter)
     {
-        var extractedPath = GetExtractedPath(mangaId, chapter);
+        var finalPath = GetMangaPath(mangaId, chapter);
+        var db = await Database.GetConnectionAsync();
+        bool fileRedownload = false;
         
-        if (!Directory.Exists(extractedPath))
+        var checkManga = await db.Table<MangaFile>()
+            .Where(f => f.MangaId == mangaId && f.ChapterNumber == chapter)
+            .FirstOrDefaultAsync();
+        
+        if (checkManga != null && !string.IsNullOrEmpty(checkManga.FilePath))
         {
-            var cbzPath = GetMangaPath(mangaId, chapter);
-            if (!File.Exists(cbzPath))
+            if (File.Exists(checkManga.FilePath))
             {
-                throw new FileNotFoundException("Chapter not found");
+                // Already exists and does not need to be downloaded again.
+                return checkManga.FilePath;
             }
             
-            await CbzExtractor.ExtractAsync(cbzPath, extractedPath);
+            // File exists in DB but not on disk, redownload.
+            finalPath = checkManga.FilePath;
+            fileRedownload = true;
         }
         
-        var imageFiles = Directory.GetFiles(extractedPath, "*.*")
-            .Where(f => f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                       f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
-                       f.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(f => ExtractPageNumber(f))
-            .ToArray();
-        
-        return imageFiles;
-    }
-    
-    private static int ExtractPageNumber(string filePath)
-    {
-        var fileName = Path.GetFileNameWithoutExtension(filePath);
-        var match = System.Text.RegularExpressions.Regex.Match(fileName, @"\d+");
-        
-        if (match.Success)
+        var downloadedPath = await ApiClient.DownloadChapterAsync(mangaId, chapter);
+        if (downloadedPath == null || downloadedPath.Value == null)
         {
-            return int.Parse(match.Value);
+            return null;
         }
         
-        return 0;
-    }
-    
-    public static async Task<long> GetCacheSizeAsync()
-    {
-        var size = 0L;
-        
-        if (Directory.Exists(MangaDirectory))
+        File.Move(downloadedPath.Value, finalPath, overwrite: true);
+
+        if (!fileRedownload)
         {
-            foreach (var file in Directory.GetFiles(MangaDirectory, "*", SearchOption.AllDirectories))
-            {
-                size += new FileInfo(file).Length;
-            }
-        }
-        
-        return size;
-    }
-    
-    public static async Task ClearCacheAsync(bool keepDownloaded = true)
-    {
-        if (Directory.Exists(MangaDirectory))
-        {
-            foreach (var directory in Directory.GetDirectories(MangaDirectory))
-            {
-                if (!directory.EndsWith(".cbz"))
-                {
-                    Directory.Delete(directory, recursive: true);
-                }
-            }
+            var dbFile = await db.Table<MangaFile>()
+                .Where(f => f.MangaId == mangaId)
+                .OrderByDescending(f => f.ChapterNumber)
+                .FirstOrDefaultAsync();
             
-            if (!keepDownloaded)
+            int lastId;
+        
+            lastId = dbFile?.Id ?? 0;
+        
+            var mangaFile = new MangaFile
             {
-                foreach (var file in Directory.GetFiles(MangaDirectory, "*.cbz"))
-                {
-                    File.Delete(file);
-                }
-                
-                var db = await Database.GetConnectionAsync();
-                await db.DeleteAllAsync<MangaFile>();
-            }
+                Id = lastId + 1,
+                MangaId = mangaId,
+                ChapterNumber = chapter,
+                FilePath = finalPath,
+                LastModified = DateTime.UtcNow
+            };
+        
+            await db.InsertOrReplaceAsync(mangaFile);
+        }
+        
+        return finalPath;
+    }
+    
+    public static void ClearDownloadsAsync()
+    {
+        if (Directory.Exists(MangaDirectory))
+        {
+            Directory.Delete(MangaDirectory, recursive: true);
+            Directory.CreateDirectory(MangaDirectory);
+            Directory.Delete(FileSystem.CacheDirectory, recursive: true);
+            Directory.CreateDirectory(FileSystem.CacheDirectory);
         }
     }
     
     public static async Task DeleteChapterAsync(int mangaId, int chapter)
     {
-        var cbzPath = GetMangaPath(mangaId, chapter);
-        var extractedPath = GetExtractedPath(mangaId, chapter);
+        var db = await Database.GetConnectionAsync();
+        
+        var checkManga = await db.Table<MangaFile>()
+            .Where(f => f.MangaId == mangaId && f.ChapterNumber == chapter)
+            .FirstOrDefaultAsync();
+
+        string cbzPath;
+
+        if (checkManga != null && string.IsNullOrEmpty(checkManga.FilePath) && File.Exists(checkManga.FilePath))
+        {
+            cbzPath = checkManga.FilePath;
+        }
+        else
+        {
+            cbzPath = GetMangaPath(mangaId, chapter);
+        }
+        
+        var extractedPath = GetMangaReadingPath(mangaId, chapter);
         
         if (File.Exists(cbzPath))
         {
@@ -156,15 +130,17 @@ public static class Storage
         {
             Directory.Delete(extractedPath, recursive: true);
         }
-        
-        var db = await Database.GetConnectionAsync();
-        var file = await db.Table<MangaFile>()
-            .Where(f => f.MangaId == mangaId && f.ChapterNumber == chapter)
-            .FirstOrDefaultAsync();
-        
-        if (file != null)
+
+        if (checkManga == null)
         {
-            await db.DeleteAsync(file);
+            checkManga = await db.Table<MangaFile>()
+                .Where(f => f.MangaId == mangaId && f.ChapterNumber == chapter)
+                .FirstOrDefaultAsync();
+        }
+        
+        if (checkManga != null)
+        {
+            await db.DeleteAsync(checkManga);
         }
     }
 }

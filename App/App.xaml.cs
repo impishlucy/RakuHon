@@ -10,16 +10,9 @@ public partial class App
     
     private void InitializeAsync()
     {
-        
         // Apply theme
         var theme = SettingsService.Theme;
         UserAppTheme = theme;
-        
-        // Enforce cache limits
-        _ = Task.Run(async () =>
-        {
-            await ChapterCache.EnforceCacheLimitAsync();
-        });
     }
     
     protected override Window CreateWindow(IActivationState? activationState)
