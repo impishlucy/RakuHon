@@ -46,6 +46,8 @@ public class Manga
     public string? StoragePath { get; set; }
 
     public DateTime LastUpdated { get; set; }
+    
+    public bool IsAdult { get; set; }
 }
 
 [Table("LibraryEntries")]

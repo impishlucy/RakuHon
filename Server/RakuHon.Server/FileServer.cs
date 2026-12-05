@@ -2,22 +2,15 @@ namespace RakuHon.Server;
 
 public static class FileServer
 {
-    public static string MangaPath { get; private set; } = string.Empty;
-    
     public static void Initialize()
     {
-        MangaPath = Environment.GetEnvironmentVariable("MANGA_PATH") ?? String.Empty;
+        Globals.MangaPath = Environment.GetEnvironmentVariable("MANGA_PATH") ?? String.Empty;
         
-        if (!Directory.Exists(MangaPath))
+        if (!Directory.Exists(Globals.MangaPath))
         {
-            throw new DirectoryNotFoundException($"Manga directory not found: {MangaPath}");
+            throw new DirectoryNotFoundException($"[FileServer] Manga directory not found: {Globals.MangaPath}");
         }
         
-        Console.WriteLine($"FileServer initialized with path: {MangaPath}");
-    }
-    
-    public static string GetMangaDirectory(string mangaName)
-    {
-        return Path.Combine(MangaPath, mangaName);
+        Console.WriteLine($"[FileServer] FileServer initialized with path: {Globals.MangaPath}");
     }
 }

@@ -10,20 +10,20 @@ public static class FileWatcher
 
     public static void Start()
     {
-        _watcher = new FileSystemWatcher(FileServer.MangaPath)
+        _watcher = new FileSystemWatcher(Globals.MangaPath)
         {
             IncludeSubdirectories = true,
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
         };
 
-        // Only care about Created and Deleted as requested
+        // Watch for Created and Deleted events
         _watcher.Created += OnCreated;
         _watcher.Deleted += OnDeleted;
 
         _watcher.EnableRaisingEvents = true;
-        Console.WriteLine("File watcher started");
+        Console.WriteLine("[FileWatcher] File watcher started");
 
-        // Start the background processor exactly once
+        // Start the background processor
         if (!_isProcessorRunning)
         {
             _isProcessorRunning = true;
@@ -33,34 +33,29 @@ public static class FileWatcher
 
     private static void OnCreated(object sender, FileSystemEventArgs e)
     {
-        // If it exists right now, it's a folder (or a file, but Directory.Exists is the safe check)
         var isDirectory = Directory.Exists(e.FullPath);
         _taskQueue.Enqueue((e.FullPath, isDirectory, false));
-        Console.WriteLine($"Queued creation: {e.Name} ({(isDirectory ? "folder" : "file")})");
+        
     }
 
     private static void OnDeleted(object sender, FileSystemEventArgs e)
     {
-        // If it's deleted, Directory.Exists is false. We use the extension as a heuristic.
         var isDirectory = !e.FullPath.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase);
         _taskQueue.Enqueue((e.FullPath, isDirectory, true));
-        Console.WriteLine($"Queued deletion: {e.Name} ({(isDirectory ? "folder" : "file")})");
     }
 
     private static async Task ProcessQueueAsync()
     {
         while (true)
         {
-            // 1. Wait until the queue actually has items
             while (_taskQueue.IsEmpty)
             {
                 await Task.Delay(500);
             }
-
-            // 2. Debounce: wait 1 second to let rapid-fire events (like copying a folder) accumulate
+            
             await Task.Delay(1000);
 
-            // 3. Drain the queue completely
+            // Drain the queue completely into tasks
             var itemsToProcess = new List<(string Path, bool IsFolder, bool IsDelete)>();
             while (_taskQueue.TryDequeue(out var item))
             {
@@ -69,18 +64,21 @@ public static class FileWatcher
 
             if (itemsToProcess.Count == 0) continue;
 
-            // 4. Sort by priority: Folder Deletions > Folder Creations > File Deletions > File Creations
+            // Sort by tasks: Folder Deletions > Folder Creations > File Deletions > File Creations
             var sortedItems = itemsToProcess
                 .OrderByDescending(x => x.IsFolder && x.IsDelete)
                 .ThenByDescending(x => x.IsFolder)
                 .ThenByDescending(x => x.IsDelete)
                 .ThenBy(x => x.Path);
 
-            // 5. Process
+            // Process tasks
             foreach (var item in sortedItems)
             {
                 try
                 {
+                    if (Globals.IsDebug)
+                        Console.WriteLine($"[FileWatcher] {(item.IsDelete ? "Deleting" : "Creating")} {(item.IsFolder ? "folder" : "file")}: {item.Path}");
+                    
                     if (item.IsDelete)
                         await HandleDeletion(item.Path, item.IsFolder);
                     else
@@ -88,7 +86,7 @@ public static class FileWatcher
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Error processing {item.Path}: {ex.Message}");
+                    Console.WriteLine($"[ERROR] [FileWatcher] Error processing {item.Path}: {ex.Message}");
                 }
             }
         }
@@ -96,13 +94,16 @@ public static class FileWatcher
 
     private static async Task HandleCreation(string path)
     {
-        Console.WriteLine($"Processing creation: {path}");
+        if (Globals.IsDebug)
+            Console.WriteLine($"[FileWatcher] Handling creating of: {path}");
+        
         await StorageScanner.ScanManually(path);
     }
 
     private static async Task HandleDeletion(string path, bool isFolder)
     {
-        Console.WriteLine($"Processing deletion: {path}");
+        if (Globals.IsDebug)
+            Console.WriteLine($"[FileWatcher] Handling deleting of {(isFolder ? "folder" : "file")}: {path}");
 
         if (isFolder)
         {
@@ -116,7 +117,9 @@ public static class FileWatcher
                 {
                     await Database.DeleteFileAsync(file.Id);
                 }
-                Console.WriteLine($"Deleted all file records for manga: {manga.Title}");
+                
+                if (Globals.IsDebug)
+                    Console.WriteLine($"[FileWatcher] Deleted all file records for manga: {manga.Title}");
             }
         }
         else
@@ -135,7 +138,9 @@ public static class FileWatcher
             if (file != null)
             {
                 await Database.DeleteFileAsync(file.Id);
-                Console.WriteLine($"Deleted file record: {Path.GetFileName(path)}");
+                
+                if (Globals.IsDebug)
+                    Console.WriteLine($"[FileWatcher] Deleted file record: {Path.GetFileName(path)}");
             }
         }
     }

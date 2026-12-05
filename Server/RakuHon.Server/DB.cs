@@ -45,9 +45,11 @@ public static class DB
         
         if (tableCount == 4)
         {
-            Console.WriteLine("DB tables already exist");
+            Console.WriteLine("[DB] Tables already exist, starting normally.");
             return;
         }
+        
+        Console.WriteLine("[DB] Tables do not exist, creating them...");
         
         // Create tables
         var createTables = @"
@@ -101,7 +103,7 @@ public static class DB
         using var createCmd = new MySqlCommand(createTables, connection);
         createCmd.ExecuteNonQuery();
         
-        Console.WriteLine("DB tables created successfully");
+        Console.WriteLine("[DB] Tables created successfully");
         
         connection.Close();
     }

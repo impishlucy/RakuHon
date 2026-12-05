@@ -8,12 +8,21 @@ using Kavita.AniListNet;
 using RakuHon;
 using RakuHon.Server;
 
+Console.WriteLine("- - - - - Starting Server - - - - -");
+
 var builder = WebApplication.CreateBuilder(args);
 Env.Load();
 
 FileServer.Initialize();
 
-if (string.IsNullOrWhiteSpace(FileServer.MangaPath))
+string? debugVar = Environment.GetEnvironmentVariable("DEBUG_LOGS")?.ToLower();
+
+if (debugVar is "true")
+{
+    Globals.IsDebug = true;
+}
+
+if (string.IsNullOrWhiteSpace(Globals.MangaPath))
 {
     Console.WriteLine("Manga path is missing. Shutting down...");
     return;
@@ -30,7 +39,8 @@ else
     const string allowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     Globals.JwtSecret = System.Security.Cryptography.RandomNumberGenerator.GetString(allowedChars, 64);
     File.WriteAllText(secretFilePath, Globals.JwtSecret);
-    Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
+    if (Globals.IsDebug)
+        Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
 }
 
 string jwtIssuer = "RakuHon.Server";
@@ -133,25 +143,27 @@ app.Use(async (context, next) =>
 
 app.UseAuthentication();
 app.UseAuthorization();
-
-// Map API Endpoints
 app.MapEndpoints();
 
-// --- AniList & File Watcher Integration ---
+if (Globals.IsDebug)
+    Console.WriteLine("Starting initial manga directory scan...");
 
-
-Console.WriteLine("Starting initial manga directory scan...");
 await StorageScanner.FullScan();
-Console.WriteLine("Initial scan complete.");
+
+if (Globals.IsDebug)
+    Console.WriteLine("Initial scan complete.");
 
 FileWatcher.Start();
 
 app.Run();
 
+Console.WriteLine("- - - - - Server fully started - - - - -");
+
 var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
 
 lifetime.ApplicationStopping.Register(() =>
 {
+    Console.WriteLine("Stopping server...");
     FileWatcher.Stop();
     AniListService.Stop();
 });

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Net;
 using System.Text.Json.Serialization;
 
 namespace RakuHon.Server;
@@ -46,6 +47,8 @@ public class Manga
     public string? StoragePath { get; set; }
 
     public DateTime LastUpdated { get; set; }
+    
+    public bool IsAdult { get; set; }
 }
 
 public class LibraryEntry
@@ -83,8 +86,6 @@ public class MangaFile
     [Required, MaxLength(500)]
     public string FilePath { get; set; } = string.Empty;
 
-    public long FileSizeBytes { get; set; }
-
     public DateTime LastModified { get; set; }
 }
 
@@ -101,17 +102,6 @@ public class MangaDto
     public AniObject.MediaStatus Status { get; init; }
 }
 
-public class LibraryEntryDto
-{
-    public int MangaId { get; init; }
-    public string MangaTitle { get; init; } = string.Empty;
-    public int CurrentChapter { get; init; }
-    public int CurrentPage { get; init; }
-    public int? Score { get; init; }
-    public AniObject.MediaEntryStatus Status { get; init; }
-    public DateTime LastReadAt { get; init; }
-}
-
 public class ChapterDto
 {
     public int ChapterNumber { get; init; }
@@ -122,17 +112,12 @@ public class ChapterDto
 public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
 public record RegisterRequest(string Username, string Password);
 public record LoginRequest(string Username, string Password);
-public record LibraryEntryRequest(int MangaId, int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
+public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
 
-public record ErrorResponse(string Error);
 public record ErrorRetryResponse(string Error, int RetryAfter);
 public record MessageResponse(string Message);
-public record UrlResponse(string Url);
 
 // --- CLIENT RESULT WRAPPER ---
 
-public record ApiError(int Code, string Message);
-public record ApiResult<T>(T? Value, ApiError? Error = null)
-{
-    public bool Success => Error is null;
-}
+public record ApiError(string Message);
+public record ApiResult<T>(T? Value, ApiError? Error = null);

@@ -12,6 +12,9 @@ public static class AniListService
 
     public static void Start()
     {
+        if (Globals.IsDebug)
+            Console.WriteLine("[AniList] Starting AniList Service");
+        
         // Subscribe to rate limit changes
         _client.RateChanged += OnRateChanged;
         
@@ -21,10 +24,14 @@ public static class AniListService
 
     private static void OnRateChanged(object? sender, AniRateEventArgs e)
     {
+        int newRateLimit = e.RateLimit * 1000;
+        
+        if (newRateLimit == _rateLimitDelay)
+            return;
         
         if (e.RetryAfter.HasValue)
         {
-            _rateLimitDelay = e.RetryAfter.Value * 1000;
+            _rateLimitDelay = newRateLimit;
             if (_rateLimitDelay < 2000)
             {
                 _rateLimitDelay = 2100;
@@ -38,7 +45,9 @@ public static class AniListService
                 _rateLimitDelay = 2100;
             }
         }
-        Console.WriteLine($"AniList rate limit event received. Backing off {_rateLimitDelay/1000}s.");
+        
+        if (Globals.IsDebug)
+            Console.WriteLine($"[AniList] Rate limit event received. Backing off {_rateLimitDelay/1000}s.");
     }
 
     private static async Task ProcessQueueAsync()
@@ -72,7 +81,7 @@ public static class AniListService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"AniList request failed: {ex.Message}");
+                Console.WriteLine($"[ERROR] [AniList] API request failed: {ex.Message}");
                 tcs.SetException(ex);
             }
         });
@@ -87,7 +96,14 @@ public static class AniListService
     {
         return EnqueueRequest(async () =>
         {
+            if (Globals.IsDebug)
+                Console.WriteLine($"[AniList] Searching for manga: {query}");
+
             var results = await _client.SearchMediaAsync(query);
+            
+            if (Globals.IsDebug && results.Data.Any())
+                Console.WriteLine($"[AniList] Found {results.Data.FirstOrDefault()?.Title} results for query: {query}");
+            
             return results.Data.FirstOrDefault();
         });
     }
@@ -99,9 +115,67 @@ public static class AniListService
     {
         return EnqueueRequest(async () =>
         {
+            if (Globals.IsDebug)
+                Console.WriteLine($"[AniList] Searching for AniList ID: {id}");
+
             var results = await _client.SearchMediaAsync(id.ToString());
+            
+            if (Globals.IsDebug && results.Data.Any())
+                Console.WriteLine($"[AniList] Found {results.Data.FirstOrDefault()?.Title} results for query: {id}");
+            
             return results.Data.FirstOrDefault(m => m.Id == id);
         });
+    }
+    
+    /// <summary>
+    /// Rescans every manga in the database to update their metadata.
+    /// </summary>
+    public static async Task RescanMangaMetadata()
+    {
+        if (Globals.IsDebug)
+            Console.WriteLine("[AniList] Rescanning manga metadata");
+        
+        var mangaList = await Database.GetAllMangaAsync();
+        foreach (var i in mangaList)
+        {
+            // Search AniList for this manga
+            var media = await GetMangaByIdAsync(i.Id);
+            if (media == null)
+            {
+                if (Globals.IsDebug)
+                    Console.WriteLine($"[Scanner/Rescan] Error: Could not find '{i.Title}' on AniList anymore ?");
+                continue;
+            }
+
+            // Get staff information media.GetStaffAsync
+            var staffList = await EnqueueRequest(async () => await media.GetStaffAsync());
+            var author = staffList.Data
+                .FirstOrDefault(s => s.Role.ToLower() == "author" || s.Role.ToLower() == "creator")
+                ?.Staff;
+            
+            // Create manga object
+            var manga = new Manga
+            {
+                Id = media.Id,
+                Title = media.Title.EnglishTitle ?? media.Title.NativeTitle,
+                Author = author?.Name.FullName ?? "Unknown",
+                TotalChapters = media.Chapters,
+                CoverImageUrl = media.Cover.ExtraLargeImageUrl.ToString(),
+                Description = media.Description ?? "",
+                Status = media.Status.GetValueOrDefault(),
+                StoragePath = i.StoragePath,
+                LastUpdated = DateTime.UtcNow,
+                IsAdult = media.IsAdult
+            };
+            
+            if (Globals.IsDebug)
+                Console.WriteLine($"[Scanner/Rescan] Rescanned '{i.Title}'");
+            
+            await Database.UpsertMangaAsync(manga);
+        }
+        
+        if (Globals.IsDebug)
+            Console.WriteLine("[AniList] Rescan complete");
     }
     
     public static void Stop()
