@@ -41,6 +41,13 @@
             </VisualStateGroupList>
         </Setter>
     </Style>
+    
+    <Style TargetType="Label" x:Key="InfoSmall">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PaperBlack}, Dark={StaticResource InkText}}"/>
+        <Setter Property="FontFamily" Value="OpenSansSemibold"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="HorizontalTextAlignment" Value="Center"/>
+    </Style>
 
     <Style TargetType="Label" x:Key="Headline">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PaperBlack}, Dark={StaticResource InkText}}"/>
@@ -188,6 +195,7 @@
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource InkMuted}}"/>
         <Setter Property="MinimumHeightRequest" Value="44"/>
         <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="ReturnType" Value="Done"/>
     </Style>
 
     <Style TargetType="ImageButton">

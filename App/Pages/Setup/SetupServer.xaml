@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<local:AppPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               xmlns:local="clr-namespace:RakuHon"
+               x:Class="RakuHon.SetupServer"
+               Title="SetupServer">
+
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout Grid.Row="1"
+                             VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             Spacing="50">
+            <Label x:Key="Headline" Text="Server URL"/>
+            <Entry x:Name="ServerUrl" Placeholder="https://your.domain.com" Completed="SaveAndTestServerURL"/>
+            <Button Clicked="ManualSaveAndTestServerURL" Text="Save"/>
+        </VerticalStackLayout>
+    </Grid>
+
+</local:AppPage>

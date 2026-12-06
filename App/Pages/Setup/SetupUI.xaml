@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<local:AppPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               xmlns:local="clr-namespace:RakuHon"
+               x:Class="RakuHon.SetupUI"
+               Title="SetupUI">
+
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout Grid.Row="1"
+                             VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             Spacing="50">
+            <Label x:Key="Headline" Text="Configure App behavior"/>
+            <HorizontalStackLayout ToolTipProperties.Text="Recommended: On">
+                <Label x:Key="InfoSmall" Text="Extend the Screen behind the Notch."/>
+                <Switch x:Name="Notch" Toggled="ExtendBehindNotch"/>
+            </HorizontalStackLayout>
+            <HorizontalStackLayout ToolTipProperties.Text="Recommended: iOS On / Android Off">
+                <Label x:Key="InfoSmall" Text="Allows swiping back for modern phones"/>
+                <Switch x:Name="SwipeBack" Toggled="AllowSwipeBack"/>
+            </HorizontalStackLayout>
+            <Button Clicked="Confirm"/>
+        </VerticalStackLayout>
+    </Grid>
+
+</local:AppPage>

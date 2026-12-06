@@ -16,7 +16,6 @@ public partial class AppShell
             if (string.IsNullOrEmpty(Database.UI.Username()))
             {
                 Globals.LogoutUser();
-                Globals.RaiseIsOnline(Connectivity.NetworkAccess == NetworkAccess.Internet);
                 LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
             }
         }
@@ -26,21 +25,14 @@ public partial class AppShell
             {
                 SettingsService.UserName = Database.UI.Username();
             }
-        
-            if (Connectivity.NetworkAccess == NetworkAccess.Internet)
-            {
-                var login = ApiClient.UI.AutoLogin();
+            var login = ApiClient.UI.AutoLogin();
 
-                if (login.Error is not null && login.Error.Message.Equals("Invalid username or password", StringComparison.OrdinalIgnoreCase) || login.Error is not null && login.Error.Message.Equals("No saved credentials.", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Authentication failed, logout and show setup page
-                    Globals.LogoutUser();
-                    Globals.RaiseIsOnline(Connectivity.NetworkAccess == NetworkAccess.Internet);
-                    LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
-                }
+            if (login.Error is not null && login.Error.Message.Equals("Invalid username or password", StringComparison.OrdinalIgnoreCase) || login.Error is not null && login.Error.Message.Equals("No saved credentials.", StringComparison.OrdinalIgnoreCase))
+            {
+                // Authentication failed, logout and show setup page
+                Globals.LogoutUser();
+                LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
             }
-        
-            Globals.RaiseIsOnline(Connectivity.NetworkAccess == NetworkAccess.Internet);
             LoadPage.ContentTemplate = new DataTemplate(typeof(Library));
         }
     }
@@ -62,7 +54,8 @@ public partial class AppShell
                 {
                     Content = new Label
                     {
-                        Text = message
+                        Text = message,
+                        
                     }
                 };
 

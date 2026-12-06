@@ -1,23 +1,17 @@
 global using AniObject = Kavita.AniListNet.Objects;
 global using AniList = Kavita.AniListNet.Objects;
 using RakuHon;
+using SecureStorage = Microsoft.Maui.Storage.SecureStorage;
 
 /// <summary>
 /// Provides application-wide helpers for reporting messages, reporting errors, and clearing user session state.
 /// </summary>
 public static class Globals
 {
-    public static bool IsOnline { get; private set; }
-    
     /// <summary>
     /// Occurs when an application-wide error message is reported.
     /// </summary>
     public static event Action<string>? Error;
-
-    /// <summary>
-    /// Occurs when the application's online connectivity state is reported.
-    /// </summary>
-    public static event Action<bool>? Online;
     
     /// <summary>
     /// Raises an application-wide error notification with the specified message.
@@ -27,15 +21,20 @@ public static class Globals
     {
         Error?.Invoke(message);
     }
-
+    
     /// <summary>
-    /// Raises an application-wide online status notification with the specified connectivity state.
+    /// True if the URL uses https. Falls back to the saved ServerUrl when no value is passed.
+    /// False for http, a missing scheme, or an unparseable/empty value.
     /// </summary>
-    /// <param name="isOnline">The current online status to report.</param>
-    public static void RaiseIsOnline(bool isOnline)
+    public static bool IsHttps(string? url = "")
     {
-        IsOnline = isOnline;
-        Online?.Invoke(isOnline);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            url = SettingsService.ServerUrl;
+        }
+
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+               && uri.Scheme == Uri.UriSchemeHttps;
     }
 
     /// <summary>

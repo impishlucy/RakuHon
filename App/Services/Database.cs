@@ -60,8 +60,10 @@ public static class Database
         await connection.CreateTableAsync<LibraryEntry>();
         await connection.CreateTableAsync<MangaFile>();
     }
-    
-    /// <summary></summary>
+
+    /// <summary>
+    /// Synchronous versions of the Database Calls
+    /// </summary>
     public static class UI
     {
         public static string Username()

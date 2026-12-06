@@ -99,4 +99,24 @@ public static class SecureStorageService
     {
         SecureStorage.Remove(AniListTokenKey);
     }
+
+    /// <summary>
+    /// Synchronous versions of the SecureStorage Calls
+    /// </summary>
+    public static class UI
+    {
+        public static string GetAniListToken()
+        {
+            var token = SecureStorage.GetAsync(AniListTokenKey).GetAwaiter().GetResult();
+            
+            if (token == null) return "";
+            
+            return token;
+        }
+        
+        public static void SetAniListToken(string token)
+        {
+            SecureStorage.SetAsync(AniListTokenKey, token).GetAwaiter().GetResult();
+        }
+    }
 }

@@ -14,41 +14,25 @@ public static class AniListAuth
     /// <return>
     /// A task that resolves to the AniList access token if authentication succeeds; otherwise, <c>null</c> if authentication is canceled or no token is returned.
     /// </return>
-    public static async Task<string?> LoginAsync()
+    public static string NewLogin()
     {
         try
         {
             var authUrl = $"{AniListAuthUrl}?client_id={Secret.AniListClientId}&redirect_uri={Uri.EscapeDataString(RedirectUri)}&response_type=token";
             
-            var result = await WebAuthenticator.AuthenticateAsync(
+            var result =  WebAuthenticator.AuthenticateAsync(
                 new Uri(authUrl),
-                new Uri(RedirectUri));
+                new Uri(RedirectUri)).GetAwaiter().GetResult();
+
+            if (string.IsNullOrEmpty(result.AccessToken)) return "";
             
-            if (result.Properties.TryGetValue("access_token", out var token))
-            {
-                if (token != null)
-                {
-                    await SecureStorageService.SetAniListTokenAsync(token);
-                    return token;
-                }
-            }
-            
-            return null;
+            SecureStorageService.UI.SetAniListToken(result.AccessToken);
+            return result.AccessToken;
         }
         catch (TaskCanceledException)
         {
-            return null;
+            Globals.RaiseError("Login was canceled.");
+            return "";
         }
-    }
-
-    /// <summary>
-    /// Retrieves the stored AniList access token from secure storage.
-    /// </summary>
-    /// <return>
-    /// The stored AniList access token if one exists; otherwise, null.
-    /// </return>
-    public static async Task<string?> GetToken()
-    {
-        return await SecureStorage.GetAsync("anilist_token");
     }
 }

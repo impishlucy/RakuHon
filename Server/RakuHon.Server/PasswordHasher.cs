@@ -16,7 +16,7 @@ public static class PasswordHasher
     /// </summary>
     /// <param name="password">The plain-text password to hash.</param>
     /// <return>A Base64-encoded string containing the salt and derived hash, or null if hashing fails.</return>
-    public static string? HashPassword(string password)
+    public static string HashPassword(string password)
     {
         if (Globals.IsDebug)
             Console.WriteLine("[PasswordHasher] Hashing password");
@@ -38,7 +38,7 @@ public static class PasswordHasher
             if (Globals.IsDebug)
                 Console.WriteLine("[WARN] [PasswordHasher] Failed to hash password");
 
-            return null;
+            return "";
         }
         
         if (Globals.IsDebug)

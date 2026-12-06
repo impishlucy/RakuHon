@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,7 +15,7 @@ public static class ApiClient
     public static bool IsAuthenticated { get; set; }
 
     /// <summary>Call at startup and again after the server URL changes in settings.</summary>
-    public static async Task Initialize()
+    private static void Initialize()
     {
         _http?.Dispose();
         _http = null;
@@ -29,7 +30,7 @@ public static class ApiClient
             };
         }
 
-        var token = await SecureStorageService.GetAuthTokenAsync();
+        var token = SecureStorageService.GetAuthTokenAsync().GetAwaiter().GetResult();
         IsAuthenticated = !string.IsNullOrEmpty(token);
     }
     
@@ -87,13 +88,11 @@ public static class ApiClient
     }
 
     /// <summary>Deletes the current user account from the server.</summary>
-    /// <param name="username">The user name of the account to delete.</param>
-    /// <param name="password">The password for the account to delete.</param>
     /// <return><c>true</c> if the account is deleted successfully; otherwise, <c>false</c>.</return>
-    public static async Task<bool> DeleteAccountAsync(string username, string password)
+    public static async Task<bool> DeleteAccountAsync()
     {
         var result = await SendAsync<bool>(
-            HttpMethod.Delete, "delete", null);
+            HttpMethod.Delete, "account/delete", null);
 
         if (result.Error is not null)
         {
@@ -101,7 +100,27 @@ public static class ApiClient
             return false;
         }
 
-        return result.Value;
+        return true;
+    }
+    
+    /// <summary>Updates the current user account on the server.</summary>
+    /// <return><c>true</c> if the account is updated successfully; otherwise, <c>false</c>.</return>
+    public static async Task<bool> UpdateAccountAsync()
+    {
+        var db = await Database.GetConnectionAsync();
+        
+        var user = await db.Table<User>().FirstOrDefaultAsync();
+        
+        var result = await SendAsync<bool>(
+            HttpMethod.Patch, "account/update", user);
+
+        if (result.Error is not null)
+        {
+            Globals.RaiseError(result.Error.Message);
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Attempts to sign in using credentials saved in settings and secure storage, then saves the session when authentication succeeds.</summary>
@@ -376,5 +395,33 @@ public static class ApiClient
         {
             return TryAutoLoginAsync().GetAwaiter().GetResult();
         }
+        
+        public static string TestApi(string url)
+        {
+            HttpClient http;
+            
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                http = new HttpClient
+                {
+                    BaseAddress = new Uri(url.TrimEnd('/') + "/"),
+                    Timeout = TimeSpan.FromSeconds(30)
+                };
+            }
+            else
+            {
+                return "Server URL cannot be empty.";
+            }
+            
+            var result = http.GetAsync("health").GetAwaiter().GetResult();
+            
+            if (!result.IsSuccessStatusCode)
+            {
+                return "Server is not responding. Is the server running / reachable and the URL correct?";
+            }
+            
+            return "OK";
+        }
+        
     }
 }

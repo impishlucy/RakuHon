@@ -14,7 +14,16 @@ public static class Endpoints
     /// <param name="app">The web application to which the endpoints are mapped.</param>
     public static void MapEndpoints(this WebApplication app)
     {
-        // User endpoints
+        // Health endpoint
+        app.MapGet("/health", () => Results.Ok("Server is running."));
+        
+        // Auth endpoints
+        app.MapGet("/auth/checkregister", () =>
+        {
+            
+            
+            return Results.Ok();
+        });
         
         app.MapPost("/auth/register", async (RegisterRequest request) =>
         {
@@ -50,8 +59,36 @@ public static class Endpoints
                     new ApiError("Password must contain at least one special character")));
             }
 
+            var canRegister = await Database.CanUserRegister();
+            
+            if (!canRegister.HasValue || !canRegister.Value)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Registration is currently not allowed")));
+            }
+            
             var passwordHash = PasswordHasher.HashPassword(request.Password);
-            var userId = await Database.CreateUserAsync(request.Username, passwordHash);
+            
+            if (string.IsNullOrEmpty(passwordHash))
+            {
+                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                    new ApiError("Failed to secure password, please try again (maybe with another password).")));
+            }
+            
+            var userId = await Database.CreateUserAsync(request.Username, passwordHash, request.code);
+            
+            if (userId == -1)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Failed to register, invalid Invite code.")));
+            }
+            
+            if (userId == -2)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("That invite code has expired, ask for a new one.")));
+            }
+            
             var token = JwtTokenGenerator.GenerateToken(userId, request.Username);
             
             if (token == null)
@@ -88,18 +125,56 @@ public static class Endpoints
             return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(token, "", 3600)));
         });
         
-        app.MapDelete("/delete", async (HttpContext context) =>
+        // Account Endpoints
+        app.MapPatch("/account/update", async (HttpContext context, string password) =>
+        {
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (!userId.HasValue)
+                return Results.Unauthorized();
+            
+            if (password.Length < 8 || password.Length > 128)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Password must be 8-128 characters")));
+            }
+            
+            if (password.Any(char.IsWhiteSpace))
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Password cannot contain whitespace")));
+            }
+            
+            bool hasSpecialChar = password.Any(c => !char.IsLetterOrDigit(c));
+            if (!hasSpecialChar)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Password must contain at least one special character")));
+            }
+            
+            var passwordHash = PasswordHasher.HashPassword(password);
+            
+            if (string.IsNullOrEmpty(passwordHash))
+            {
+                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                    new ApiError("Failed to secure password, please try again (maybe with another password).")));
+            }
+            
+            await Database.UpdatePasswordAsync(userId.Value, passwordHash);
+            
+            return Results.Ok();
+        });
+        
+        app.MapDelete("/account/delete", async (HttpContext context) =>
         {
             var userId = await AuthMiddleware.GetUserId(context);
             if (userId == null)
                 return Results.Unauthorized();
             
             await Database.RemoveUserAsync(userId);
-            return Results.Ok(true);
+            return Results.Ok();
         });
 
-        // Library endpoint
-        
+        // Library endpoints
         var library = app.MapGroup("/library").RequireAuthorization();
         
         library.MapGet("", async (HttpContext context) =>

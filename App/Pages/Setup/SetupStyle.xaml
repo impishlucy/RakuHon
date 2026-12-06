@@ -10,6 +10,7 @@
                              VerticalOptions="Center"
                              HorizontalOptions="Center"
                              Spacing="50">
+            <Label x:Key="Headline" Text="Select an App Style"/>
             <Button Clicked="DarkButtonClicked" Text="Modern" Height="20"/>
             <Button Clicked="LightButtonClicked" Text="E-Ink" Height="20"/>
         </VerticalStackLayout>

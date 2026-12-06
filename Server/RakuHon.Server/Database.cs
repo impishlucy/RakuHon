@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MySqlConnector;
 
 namespace RakuHon.Server;
@@ -45,6 +46,39 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[WARN] [Database] No user found with username {username} in Database.");
         
+        connection.CloseAsync().GetAwaiter();
+        return null;
+    }
+    
+    /// <summary>
+    /// Asynchronously looks if a user is present or if not, if codes exist in the database.
+    /// </summary>
+    /// <param name="user">The User object from the updated user object..</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task<bool?> CanUserRegister()
+    {
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync();
+        
+        var sql = @"
+            SELECT u.Username, r.Code
+            FROM Users as u, RegisterCodes as r";
+        
+        await using var cmd = new MySqlCommand(sql, connection);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        
+        if (await reader.ReadAsync())
+        {
+            if (!reader.HasRows) return true;
+            
+            var code = reader.GetString(1);
+            
+            if (string.IsNullOrEmpty(code)) return false;
+            
+            return true;
+        }
+        
+        connection.CloseAsync().GetAwaiter();
         return null;
     }
 
@@ -53,32 +87,162 @@ public static class Database
     /// </summary>
     /// <param name="username">The username for the new user.</param>
     /// <param name="passwordHash">The hashed password to store for the new user.</param>
+    /// <param name="inviteCode">The optional invite code to check if the user is invited.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains the generated user ID.</returns>
-    public static async Task<int> CreateUserAsync(string username, string passwordHash)
+    public static async Task<int> CreateUserAsync(string username, string passwordHash, string inviteCode)
     {
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Creating user with username {username} in Database.");
         
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
+
+        var sql = @"SELECT * 
+                    FROM Users;";
         
-        var sql = @"
+        await using var cmd1 = new MySqlCommand(sql, connection);
+        var id = Convert.ToInt32(await cmd1.ExecuteScalarAsync());
+
+        if (id != 0) // Not the first user = requires invite code
+        {
+            sql = @"SELECT * 
+                    FROM RegisterCodes 
+                    WHERE Code = @code;";
+        
+            await using var cmd2 = new MySqlCommand(sql, connection);
+            cmd2.Parameters.AddWithValue("@code", inviteCode);
+            
+            await using var reader = await cmd2.ExecuteReaderAsync();
+            
+            bool isValid = false;
+        
+            while (await reader.ReadAsync())
+            {
+                if (!reader.HasRows)
+                {
+                    // Admin has no invite codes set up.
+                    connection.CloseAsync().GetAwaiter();
+                    return -1;
+                }
+            
+                var code = reader.GetString(1);
+            
+                if (code != inviteCode)
+                {
+                    // This Code does not match.
+                    continue;
+                }
+                
+                var validUntil = reader.GetDateTime(2);
+
+                if (validUntil < DateTime.UtcNow)
+                {
+                    // This Code has expired.
+                    await DeleteInviteCode(code);
+                    connection.CloseAsync().GetAwaiter();
+                    return -2;
+                }
+                
+                // Code is valid, delete the code and create the user.
+                isValid = true;
+                await DeleteInviteCode(code);
+                break;
+            }
+            
+            if (!isValid)
+            {
+                connection.CloseAsync().GetAwaiter();
+                return -1;
+            }
+            
+        }
+        
+        sql = @"
             INSERT INTO Users (Username, PasswordHash, CreatedAt, LastLoginAt) 
             VALUES (@username, @passwordHash, @createdAt, @lastLoginAt);
-            SELECT LAST_INSERT_ID();";
+            SELECT LAST_INSERT_ID() FROM Users;";
         
-        await using var cmd = new MySqlCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@username", username);
-        cmd.Parameters.AddWithValue("@passwordHash", passwordHash);
-        cmd.Parameters.AddWithValue("@createdAt", DateTime.UtcNow);
-        cmd.Parameters.AddWithValue("@lastLoginAt", DateTime.UtcNow);
+        await using var cmd4 = new MySqlCommand(sql, connection);
+        cmd4.Parameters.AddWithValue("@username", username);
+        cmd4.Parameters.AddWithValue("@passwordHash", passwordHash);
+        cmd4.Parameters.AddWithValue("@createdAt", DateTime.UtcNow);
+        cmd4.Parameters.AddWithValue("@lastLoginAt", DateTime.UtcNow);
         
-        var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        id = Convert.ToInt32(await cmd4.ExecuteScalarAsync());
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Created user with id {id} in Database.");
         
+        connection.CloseAsync().GetAwaiter();
         return id;
+    }
+    
+    /// <summary>
+    /// Asynchronously creates a new invite code in the database.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation, that contains the new invite code.</returns>
+    public static async Task<string> CreateNewInviteCode()
+    {
+        
+        const string chars = "0123456789";
+        string inviteCode = RandomNumberGenerator.GetString(chars, 4) + "-" + RandomNumberGenerator.GetString(chars, 4);
+        
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync(); 
+        
+        var sql = @"
+            INSERT INTO RegisterCodes (Code, ExpiresAt) 
+            VALUES (@code, @expires);";
+        
+        await using var cmd = new MySqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@code", inviteCode);
+        cmd.Parameters.AddWithValue("@expires", DateTime.UtcNow.AddHours(2));
+        
+        connection.CloseAsync().GetAwaiter();
+        return inviteCode;
+    }
+    
+    /// <summary>
+    /// Asynchronously deletes a invite code record in the database.
+    /// </summary>
+    /// <param name="inviteCode">The invite code to delete.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task DeleteInviteCode(string inviteCode)
+    {
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync();
+        
+        var sql = @"DELETE FROM RegisterCodes 
+                WHERE Code = @code;";
+        
+        await using var cmd = new MySqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@code", inviteCode);
+        await cmd.ExecuteNonQueryAsync();
+        
+        connection.CloseAsync().GetAwaiter();
+    }
+    
+    /// <summary>
+    /// Asynchronously creates a new user record in the database with the specified username and password hash.
+    /// </summary>
+    /// <param name="id">The id of the user to update the password hash for.</param>
+    /// <param name="passwordHash">The hashed password to update for the user.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task UpdatePasswordAsync(int id, string passwordHash)
+    {
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync();
+        
+        var sql = @"
+            UPDATE Users 
+            SET PasswordHash = @passwordHash
+            WHERE Id = @id;";
+        
+        await using var cmd = new MySqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@passwordHash", passwordHash);
+        
+        connection.CloseAsync().GetAwaiter();
     }
 
     /// <summary>
@@ -103,6 +267,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Updated last login for user with id {userId} in Database.");
+        
+        connection.CloseAsync().GetAwaiter();
     }
     
     // Manga operations
@@ -134,6 +300,8 @@ public static class Database
             if (Globals.IsDebug)
                 Console.WriteLine($"[Database] Found manga with id {id} in Database.");
             
+            connection.CloseAsync().GetAwaiter();
+            
             return new Manga
             {
                 Id = reader.GetInt32(0),
@@ -150,6 +318,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[WARN] [Database] Found no manga with id {id} in Database");
+        
+        connection.CloseAsync().GetAwaiter();
         
         return null;
     }
@@ -180,6 +350,8 @@ public static class Database
         {
             if (Globals.IsDebug)
                 Console.WriteLine($"[WARN] [Database] No manga info found in Database.");
+            
+            connection.CloseAsync().GetAwaiter();
             return manga;
         }
         
@@ -208,6 +380,7 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Got all manga info .");
         
+        connection.CloseAsync().GetAwaiter();
         return manga;
     }
 
@@ -252,6 +425,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Manga info upserted for id {manga.Id}.");
+        
+        connection.CloseAsync().GetAwaiter();
     }
     
     // Library operations
@@ -293,6 +468,8 @@ public static class Database
         if (!reader.HasRows){
             if (Globals.IsDebug)
                 Console.WriteLine($"[Database] No library entries found for user id {userId}.");
+            
+            connection.CloseAsync().GetAwaiter();
             return entries;
         }
         
@@ -318,6 +495,7 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Got all library entries for user id {userId}.");
         
+        connection.CloseAsync().GetAwaiter();
         return entries;
     }
 
@@ -362,6 +540,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Progress updated for user id {userId} and manga id {mangaId}.");
+        
+        connection.CloseAsync().GetAwaiter();
     }
     
     // File operations
@@ -394,6 +574,8 @@ public static class Database
         if (!reader.HasRows){
             if (Globals.IsDebug)
                 Console.WriteLine($"[Database] No files found for manga id {mangaId}.");
+            
+            connection.CloseAsync().GetAwaiter();
             return files;
         }
         
@@ -415,6 +597,7 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Got all files for manga id {mangaId}.");
 
+        connection.CloseAsync().GetAwaiter();
         return files;
     }
 
@@ -448,6 +631,7 @@ public static class Database
             if (Globals.IsDebug)
                 Console.WriteLine($"[Database] No file found for manga id {mangaId} and chapter {chapter}.");
 
+            connection.CloseAsync().GetAwaiter();
             return null;
         }
         
@@ -456,6 +640,7 @@ public static class Database
             if (Globals.IsDebug)
                 Console.WriteLine($"[Database] File {reader.GetInt32(2)} found for manga id {mangaId} and chapter {chapter}.");
             
+            connection.CloseAsync().GetAwaiter();
             return new MangaFile
             {
                 Id = reader.GetInt32(0),
@@ -469,6 +654,7 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[WARN] [Database] No file found for manga id {mangaId} and chapter {chapter}.");
         
+        connection.CloseAsync().GetAwaiter();
         return null;
     }
 
@@ -503,6 +689,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] File for manga id {file.MangaId} and chapter {file.ChapterNumber} upserted.");
+        
+        connection.CloseAsync().GetAwaiter();
     }
 
     /// <summary>
@@ -526,6 +714,8 @@ public static class Database
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] File with id {id} deleted .");
+        
+        connection.CloseAsync().GetAwaiter();
     }
 
     /// <summary>
@@ -553,5 +743,7 @@ public static class Database
 
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] User with id {userId} deleted.");
+        
+        connection.CloseAsync().GetAwaiter();
     }
 }

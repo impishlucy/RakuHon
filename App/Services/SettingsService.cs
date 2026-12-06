@@ -33,7 +33,7 @@ public static class SettingsService
     /// </summary>
     public static bool AllowSwipeBack
     {
-        get => Preferences.Get("swipe_back", true);
+        get => Preferences.Get("swipe_back", false);
         set { Preferences.Set("swipe_back", value); UIChanged?.Invoke(); }
     }
     

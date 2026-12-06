@@ -54,18 +54,18 @@ public static class DB
             SELECT COUNT(*) 
             FROM information_schema.tables 
             WHERE table_schema = DATABASE() 
-            AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles')";
+            AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles', 'RegisterCodes')";
         
         using var checkCmd = new MySqlCommand(tableCheck, connection);
         var tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
         
-        if (tableCount == 4)
+        if (tableCount == 5)
         {
             Console.WriteLine("[DB] Tables already exist, starting normally.");
             return;
         }
         
-        Console.WriteLine("[DB] Tables do not exist, creating them...");
+        Console.WriteLine("[DB] Tables do not exist or are incomplete, creating them...");
         
         // Create tables
         var createTables = @"
@@ -113,6 +113,12 @@ public static class DB
                 LastModified DATETIME NOT NULL,
                 FOREIGN KEY (MangaId) REFERENCES Manga(Id) ON DELETE CASCADE,
                 UNIQUE KEY unique_manga_chapter (MangaId, ChapterNumber)
+            );
+
+            CREATE TABLE IF NOT EXISTS RegisterCodes (
+                Id INT AUTO_INCREMENT PRIMARY KEY,
+                Code VARCHAR(50) NOT NULL,
+                ExpiresAt DATETIME NOT NULL
             );
         ";
         
