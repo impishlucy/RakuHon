@@ -13,7 +13,13 @@ Console.WriteLine("- - - - - Starting Server - - - - -");
 var builder = WebApplication.CreateBuilder(args);
 Env.Load();
 
-FileServer.Initialize();
+var success = FileServer.Initialize();
+
+if (!success)
+{
+    Console.WriteLine("Failed to initialize FileServer. Shutting down...");
+    return;
+}
 
 string? debugVar = Environment.GetEnvironmentVariable("DEBUG_LOGS")?.ToLower();
 

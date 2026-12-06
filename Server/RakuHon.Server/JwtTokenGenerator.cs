@@ -5,9 +5,17 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace RakuHon.Server;
 
+/// <summary>
+/// Provides helper methods for creating and validating JSON Web Tokens used by the server authentication flow.
+/// </summary>
 public static class JwtTokenGenerator
 {
-    
+    /// <summary>
+    /// Generates a signed JSON Web Token for the specified user.
+    /// </summary>
+    /// <param name="userId">The unique identifier of the user to include in the token claims.</param>
+    /// <param name="username">The username to include in the token claims.</param>
+    /// <return>The generated JWT string, or <c>null</c> if token generation fails.</return>
     public static string? GenerateToken(int userId, string username)
     {
         if (Globals.IsDebug)
@@ -45,7 +53,12 @@ public static class JwtTokenGenerator
             return null;
         }
     }
-    
+
+    /// <summary>
+    /// Validates the specified JSON Web Token using the configured signing key, issuer, audience, and lifetime settings.
+    /// </summary>
+    /// <param name="token">The JSON Web Token string to validate.</param>
+    /// <return>The claims principal extracted from the validated token.</return>
     public static ClaimsPrincipal ValidateToken(string token)
     {
         if (Globals.IsDebug)

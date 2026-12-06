@@ -2,65 +2,39 @@ using SkiaSharp;
 
 namespace RakuHon;
 
+/// <summary>
+/// Provides utility methods for asynchronously loading image files as SkiaSharp bitmaps, with optional width-based resizing.
+/// </summary>
 public static class ImageLoader
 {
-    private static readonly Dictionary<string, SKBitmap> _cache = new();
-    private static readonly SemaphoreSlim _cacheLock = new(1, 1);
-    
+    /// <summary>
+    /// Asynchronously loads an image file from the specified path as a SkiaSharp bitmap, optionally resizing it to a maximum width while preserving aspect ratio.
+    /// </summary>
+    /// <param name="path">The path to the image file to load.</param>
+    /// <param name="maxWidth">The optional maximum width for the loaded image. If specified and the original image is wider, the image is resized proportionally.</param>
+    /// <returns>A task that represents the asynchronous load operation. The task result contains the loaded bitmap, or null if the image could not be decoded or resized.</returns>
     public static async Task<SKBitmap?> LoadImageAsync(string path, int? maxWidth = null)
     {
-        await _cacheLock.WaitAsync();
-        try
+
+        var bitmap = await Task.Run(() =>
         {
-            var cacheKey = maxWidth.HasValue ? $"{path}_{maxWidth}" : path;
-            
-            if (_cache.TryGetValue(cacheKey, out var cached))
+            using var stream = File.OpenRead(path);
+            var original = SKBitmap.Decode(stream);
+
+            if (maxWidth.HasValue && original.Width > maxWidth.Value)
             {
-                return cached;
+                var scale = (float)maxWidth.Value / original.Width;
+                var newWidth = (int)(original.Width * scale);
+                var newHeight = (int)(original.Height * scale);
+
+                var resized = original.Resize(new SKImageInfo(newWidth, newHeight), SKSamplingOptions.Default);
+                original.Dispose();
+                return resized;
             }
-            
-            var bitmap = await Task.Run(() =>
-            {
-                using var stream = File.OpenRead(path);
-                var original = SKBitmap.Decode(stream);
-                
-                if (maxWidth.HasValue && original.Width > maxWidth.Value)
-                {
-                    var scale = (float)maxWidth.Value / original.Width;
-                    var newWidth = (int)(original.Width * scale);
-                    var newHeight = (int)(original.Height * scale);
-                    
-                    var resized = original.Resize(new SKImageInfo(newWidth, newHeight), SKSamplingOptions.Default);
-                    original.Dispose();
-                    return resized;
-                }
-                
-                return original;
-            });
-            
-            _cache[cacheKey] = bitmap;
-            return bitmap;
-        }
-        finally
-        {
-            _cacheLock.Release();
-        }
-    }
-    
-    public static void ClearCache()
-    {
-        _cacheLock.Wait();
-        try
-        {
-            foreach (var bitmap in _cache.Values)
-            {
-                bitmap.Dispose();
-            }
-            _cache.Clear();
-        }
-        finally
-        {
-            _cacheLock.Release();
-        }
+
+            return original;
+        });
+
+        return bitmap;
     }
 }

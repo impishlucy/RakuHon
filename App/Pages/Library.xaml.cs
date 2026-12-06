@@ -1,11 +1,11 @@
 namespace RakuHon;
 
-public partial class MainMenu
+public partial class Library
 {
-    public MainMenu()
+    public Library()
     {
         InitializeComponent();
-        if (AppContext.IsLight)
+        if (SettingsService.Theme == AppTheme.Light)
         {
             CreateBackButton();
         }
@@ -13,6 +13,6 @@ public partial class MainMenu
 
     void OnSettingsClicked(object? sender, EventArgs e)
     {
-        // Change to the SettingsPage
+        // Change to the Settings
     }
 }

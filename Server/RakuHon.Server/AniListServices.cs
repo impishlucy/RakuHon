@@ -4,12 +4,18 @@ using Kavita.AniListNet.Objects;
 
 namespace RakuHon.Server;
 
+/// <summary>
+/// Provides static operations for retrieving and refreshing manga metadata from AniList.
+/// </summary>
 public static class AniListService
 {
     private static readonly AniClient _client = new();
     private static readonly ConcurrentQueue<Func<Task>> _requestQueue = new();
     private static int _rateLimitDelay = 2100;
 
+    /// <summary>
+    /// Starts the AniList service, subscribes to rate limit updates, and launches the background queue processor.
+    /// </summary>
     public static void Start()
     {
         if (Globals.IsDebug)
@@ -22,6 +28,11 @@ public static class AniListService
         _ = Task.Run(ProcessQueueAsync);
     }
 
+    /// <summary>
+    /// Handles AniList rate limit changes and adjusts the request delay used by the service.
+    /// </summary>
+    /// <param name="sender">The source of the rate change event.</param>
+    /// <param name="e">The event data containing the current rate limit and optional retry delay.</param>
     private static void OnRateChanged(object? sender, AniRateEventArgs e)
     {
         int newRateLimit = e.RateLimit * 1000;
@@ -50,6 +61,10 @@ public static class AniListService
             Console.WriteLine($"[AniList] Rate limit event received. Backing off {_rateLimitDelay/1000}s.");
     }
 
+    /// <summary>
+    /// Continuously processes queued AniList requests, applying the configured rate-limit delay before each request and waiting briefly when the queue is empty.
+    /// </summary>
+    /// <return>A task representing the long-running background queue processing operation.</return>
     private static async Task ProcessQueueAsync()
     {
         while (true)
@@ -66,8 +81,15 @@ public static class AniListService
                 await Task.Delay(1000);
             }
         }
+        // ReSharper disable once FunctionNeverReturns
     }
 
+    /// <summary>
+    /// Queues an asynchronous AniList API request for sequential processing and returns a task that completes with the request result.
+    /// </summary>
+    /// <typeparam name="T">The type of result produced by the queued request.</typeparam>
+    /// <param name="request">The asynchronous request to enqueue and execute.</param>
+    /// <returns>A task that represents the queued request and completes with its result or exception.</returns>
     private static Task<T> EnqueueRequest<T>(Func<Task<T>> request)
     {
         var tcs = new TaskCompletionSource<T>();
@@ -90,8 +112,10 @@ public static class AniListService
     }
 
     /// <summary>
-    /// Searches AniList for a manga by title. Returns the raw Media object for mapping.
+    /// Searches AniList for manga matching the specified query and returns the first matching result.
     /// </summary>
+    /// <param name="query">The manga title or search text to query on AniList.</param>
+    /// <returns>A task that resolves to the first matching manga media result, or null if no result is found.</returns>
     public static Task<Media?> SearchMangaAsync(string query)
     {
         return EnqueueRequest(async () =>
@@ -109,8 +133,10 @@ public static class AniListService
     }
 
     /// <summary>
-    /// Gets a specific manga by its AniList ID.
+    /// Retrieves manga metadata from AniList for the specified AniList media ID.
     /// </summary>
+    /// <param name="id">The AniList media ID of the manga to retrieve.</param>
+    /// <returns>A task that represents the asynchronous operation. The task result contains the matching manga media, or null if no matching entry is found.</returns>
     public static Task<Media?> GetMangaByIdAsync(int id)
     {
         return EnqueueRequest(async () =>
@@ -126,10 +152,13 @@ public static class AniListService
             return results.Data.FirstOrDefault(m => m.Id == id);
         });
     }
-    
+
     /// <summary>
-    /// Rescans every manga in the database to update their metadata.
+    /// Refreshes metadata for all stored manga by retrieving updated AniList details and saving the refreshed records.
     /// </summary>
+    /// <return>
+    /// A task that represents the asynchronous rescan operation.
+    /// </return>
     public static async Task RescanMangaMetadata()
     {
         if (Globals.IsDebug)
@@ -177,7 +206,10 @@ public static class AniListService
         if (Globals.IsDebug)
             Console.WriteLine("[AniList] Rescan complete");
     }
-    
+
+    /// <summary>
+    /// Stops the AniList service by clearing any pending queued requests.
+    /// </summary>
     public static void Stop()
     {
         _requestQueue.Clear();

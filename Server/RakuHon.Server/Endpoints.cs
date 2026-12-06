@@ -3,11 +3,19 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace RakuHon.Server;
 
+/// <summary>
+/// Defines the HTTP API endpoint mappings for the server application.
+/// </summary>
 public static class Endpoints
 {
+    /// <summary>
+    /// Registers all application HTTP endpoints on the specified web application, including authentication, account deletion, library, and manga routes.
+    /// </summary>
+    /// <param name="app">The web application to which the endpoints are mapped.</param>
     public static void MapEndpoints(this WebApplication app)
     {
         // User endpoints
+        
         app.MapPost("/auth/register", async (RegisterRequest request) =>
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))

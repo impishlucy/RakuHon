@@ -3,8 +3,15 @@ using AndroidX.Core.View;
 
 namespace RakuHon;
 
+/// <summary>
+/// Provides Android window configuration helpers for enabling edge-to-edge display behavior.
+/// </summary>
 public static class EdgeToEdge
 {
+    /// <summary>
+    /// Applies edge-to-edge window configuration to the specified Android activity, including display cutout behavior and system bar appearance based on current application settings and theme.
+    /// </summary>
+    /// <param name="activity">The Android activity whose window should be configured.</param>
     public static void Apply(Android.App.Activity activity)
     {
         var window = activity.Window;

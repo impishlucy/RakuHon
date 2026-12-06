@@ -2,18 +2,16 @@
 <local:AppPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
                xmlns:local="clr-namespace:RakuHon"
-               x:Class="RakuHon.SetupPage"
+               x:Class="RakuHon.SetupStyle"
                Title="Loading">
 
     <Grid RowDefinitions="Auto,*">
         <VerticalStackLayout Grid.Row="1"
                              VerticalOptions="Center"
                              HorizontalOptions="Center"
-                             Spacing="20">
-            <ActivityIndicator IsRunning="True" WidthRequest="48" HeightRequest="48"/>
-            <Label Text="Preparing The…"
-                   Style="{StaticResource MutedLabel}"
-                   HorizontalTextAlignment="Center"/>
+                             Spacing="50">
+            <Button Clicked="DarkButtonClicked" Text="Modern" Height="20"/>
+            <Button Clicked="LightButtonClicked" Text="E-Ink" Height="20"/>
         </VerticalStackLayout>
     </Grid>
 

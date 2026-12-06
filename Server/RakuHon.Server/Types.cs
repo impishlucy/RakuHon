@@ -7,6 +7,9 @@ namespace RakuHon.Server;
 
 // --- CLASSES ---
 
+/// <summary>
+/// Represents a registered user account in the application.
+/// </summary>
 public class User
 {
     [Key]
@@ -22,6 +25,9 @@ public class User
     public DateTime LastLoginAt { get; set; }
 }
 
+/// <summary>
+/// Represents a manga title tracked by the server, including its catalog metadata, storage location, update state, and content rating.
+/// </summary>
 public class Manga
 {
     [Key]
@@ -51,6 +57,9 @@ public class Manga
     public bool IsAdult { get; set; }
 }
 
+/// <summary>
+/// Represents a user's saved library entry for a manga, tracking reading progress, status, score, and activity timestamps.
+/// </summary>
 public class LibraryEntry
 {
     [Key]
@@ -73,6 +82,9 @@ public class LibraryEntry
     public DateTime LastReadAt { get; set; }
 }
 
+/// <summary>
+/// Represents a manga chapter file tracked by the application storage and database.
+/// </summary>
 public class MangaFile
 {
     [Key]

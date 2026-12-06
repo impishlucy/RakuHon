@@ -1,7 +1,15 @@
 namespace RakuHon.Server;
 
+/// <summary>
+/// Provides authentication helpers for extracting and validating the current user from an HTTP request.
+/// </summary>
 public static class AuthMiddleware
 {
+    /// <summary>
+    /// Extracts and validates the bearer token from the specified HTTP context and returns the authenticated user's identifier.
+    /// </summary>
+    /// <param name="context">The HTTP context containing the request authorization header.</param>
+    /// <return>A task that resolves to the authenticated user identifier, or null if the request is unauthenticated or the token is invalid.</return>
     public static Task<int?> GetUserId(HttpContext context)
     {
         try

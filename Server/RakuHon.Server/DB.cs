@@ -2,10 +2,13 @@ using MySqlConnector;
 
 namespace RakuHon;
 
+/// <summary>
+/// Provides centralized access to the application's MySQL database configuration, connection creation, and initialization routines.
+/// </summary>
 public static class DB
 {
     private static readonly string ConnectionString;
-    
+
     static DB()
     {
         var builder = new MySqlConnectionStringBuilder
@@ -22,12 +25,25 @@ public static class DB
         };
         ConnectionString = builder.ConnectionString;
     }
-    
+
+    /// <summary>
+    /// Creates a new MySQL database connection using the configured connection string.
+    /// </summary>
+    /// <return>
+    /// A new unopened <see cref="MySqlConnection"/> instance.
+    /// </return>
     public static MySqlConnection GetConnection()
     {
         return new MySqlConnection(ConnectionString);
     }
 
+    /// <summary>
+    /// Initializes the database schema by ensuring the required application tables exist.
+    /// </summary>
+    /// <remarks>
+    /// Opens a database connection, checks for the Users, Manga, LibraryEntries, and MangaFiles tables,
+    /// and creates them when the schema has not already been initialized.
+    /// </remarks>
     public static void Initialize()
     {
         using var connection = GetConnection();

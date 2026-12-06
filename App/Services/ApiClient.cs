@@ -4,13 +4,6 @@ using System.Text.Json;
 
 namespace RakuHon;
 
-// USAGE:
-//   var res = await ApiClient.GetLibraryAsync();
-//   if (res.Error is not null) Show(res.Error.Message);   // res.Error.Code = HTTP status (0 = network/local)
-//   else Use(res.Value);
-//
-// App.xaml.cs:        await ApiClient.Initialize();
-// AppShell.xaml.cs:   if (!ApiClient.IsAuthenticated) { if (await ApiClient.HasSavedCredentialsAsync()) await ApiClient.TryAutoLoginAsync(); else -> setup }
 public static class ApiClient
 {
     // ASP.NET Core writes camelCase. Web = camelCase + case-insensitive.
@@ -18,7 +11,7 @@ public static class ApiClient
 
     private static HttpClient? _http;
 
-    public static bool IsAuthenticated { get; private set; }
+    public static bool IsAuthenticated { get; set; }
 
     /// <summary>Call at startup and again after the server URL changes in settings.</summary>
     public static async Task Initialize()
@@ -39,9 +32,13 @@ public static class ApiClient
         var token = await SecureStorageService.GetAuthTokenAsync();
         IsAuthenticated = !string.IsNullOrEmpty(token);
     }
+    
+    // Auth endpoints
 
-    // User endpoints
-
+    /// <summary>Registers a new user account and saves the authenticated session when registration succeeds.</summary>
+    /// <param name="username">The user name to register.</param>
+    /// <param name="password">The password for the new account.</param>
+    /// <return><c>true</c> if registration succeeds and the session is saved; otherwise, <c>false</c>.</return>
     public static async Task<bool> RegisterAsync(string username, string password)
     {
         var result = await SendAsync<LoginResponse>(
@@ -64,7 +61,11 @@ public static class ApiClient
         return true;
     }
 
-    public static async Task<ApiResult<LoginResponse>?> LoginAsync(string username, string password)
+    /// <summary>Authenticates the user with the API and saves the session when login succeeds.</summary>
+    /// <param name="username">The user name to authenticate.</param>
+    /// <param name="password">The password for the specified user.</param>
+    /// <returns>A task that returns the login response result, including the access token on success or an API error on failure.</returns>
+    public static async Task<ApiResult<LoginResponse>> LoginAsync(string username, string password)
     {
         var result = await SendAsync<LoginResponse>(
             HttpMethod.Post, "auth/login", new LoginRequest(username, password), auth: false);
@@ -72,45 +73,40 @@ public static class ApiClient
         if (result.Error is not null)
         {
             Globals.RaiseError(result.Error.Message);
-            return null;
+            return result;
         }
 
         if (result.Value is null)
         {
             Globals.RaiseError("Login API returned null.");
-            return null;
+            return result;
         }
         
         await SaveSessionAsync(username, password, result.Value.AccessToken);
-
         return result;
     }
-    
+
+    /// <summary>Deletes the current user account from the server.</summary>
+    /// <param name="username">The user name of the account to delete.</param>
+    /// <param name="password">The password for the account to delete.</param>
+    /// <return><c>true</c> if the account is deleted successfully; otherwise, <c>false</c>.</return>
     public static async Task<bool> DeleteAccountAsync(string username, string password)
     {
         var result = await SendAsync<bool>(
-            HttpMethod.Delete, "delete", null, auth: false);
+            HttpMethod.Delete, "delete", null);
 
         if (result.Error is not null)
         {
             Globals.RaiseError(result.Error.Message);
             return false;
         }
-        
-        LogoutUser();
 
-        return true;
+        return result.Value;
     }
 
-    public static async Task<bool> HasSavedCredentialsAsync()
-    {
-        var user = SettingsService.UserName;
-        var pass = await SecureStorageService.GetUserPasswordAsync();
-        return !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(pass);
-    }
-
-    /// <summary>Re-login with the stored username + password.</summary>
-    public static async Task<ApiResult<LoginResponse>?> TryAutoLoginAsync()
+    /// <summary>Attempts to sign in using credentials saved in settings and secure storage, then saves the session when authentication succeeds.</summary>
+    /// <returns>A task that completes with the login result, including a login response on success or an API error when saved credentials are missing or authentication fails.</returns>
+    public static async Task<ApiResult<LoginResponse>> TryAutoLoginAsync()
     {
         var user = SettingsService.UserName;
         var pass = await SecureStorageService.GetUserPasswordAsync();
@@ -120,39 +116,31 @@ public static class ApiClient
             await SecureStorageService.ClearAuthTokenAsync();
             IsAuthenticated = false;
             Globals.RaiseError("No saved credentials.");
-            return null;
+            return new ApiResult<LoginResponse>(null, new ApiError("No saved credentials."));
         }
 
         var login = await LoginAsync(user, pass);
         
-        if (login is null)
-        {
-            Globals.RaiseError("API failed.");
-            return null;
-        }
-        
         if (login.Error is not null)
         {
             Globals.RaiseError(login.Error.Message);
-            return null;
         }
         
         if (login.Value is null)
         {
             Globals.RaiseError("Login API returned null.");
-            return null;
+            return login;
         }
         
         await SaveSessionAsync(user, pass, login.Value.AccessToken);
         return login;
     }
 
-    public static void LogoutUser()
-    {
-        SecureStorage.RemoveAll();
-        IsAuthenticated = false;
-    }
-
+    /// <summary>Saves the authenticated user's session credentials and access token, then marks the API client as authenticated.</summary>
+    /// <param name="username">The username to persist for the current session.</param>
+    /// <param name="password">The password to store securely for future authentication.</param>
+    /// <param name="token">The access token to store securely for authenticated API requests.</param>
+    /// <returns>A task that represents the asynchronous save operation.</returns>
     private static async Task SaveSessionAsync(string username, string password, string token)
     {
         SettingsService.UserName = username;
@@ -163,20 +151,30 @@ public static class ApiClient
 
     // Library endpoints
 
-    /// <summary>GET /library — all Mangas in the library.</summary>
+    /// <summary>Retrieves the authenticated user's manga library from the configured server.</summary>
+    /// <return>A task that represents the asynchronous operation. The result contains the manga list when successful, or an API error when the request fails.</return>
     public static Task<ApiResult<List<Manga>>> GetLibraryAsync()
         => SendAsync<List<Manga>>(HttpMethod.Get, "library", null, auth: true);
-    
-    /// <summary>GET /library/entries — all Manga Entries from the user.</summary>
+
+    /// <summary>Retrieves the authenticated user's library entries, including reading progress and status information.</summary>
+    /// <return>A task that resolves to an API result containing the library entries, or an error if the request fails.</return>
     public static Task<ApiResult<List<LibraryEntry>>> GetLibraryEntriesAsync()
         => SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null, auth: true);
-    
-    /// <summary>PATCH /library/rescan — rescan the library files and update Metadata.</summary>
+
+    /// <summary>Requests a server-side rescan of the authenticated user's library.</summary>
+    /// <return>The API result containing <c>true</c> if the rescan request succeeds; otherwise, an error describing the failure.</return>
     public static Task<ApiResult<bool>> RescanLibrary()
         => SendAsync<bool>(HttpMethod.Patch, "library/rescan", null, auth: true);
     
     // Manga endpoints
-    
+
+    /// <summary>Updates the reading progress and library status for a manga on the server.</summary>
+    /// <param name="mangaId">The identifier of the manga to update.</param>
+    /// <param name="currentChapter">The current chapter number to save.</param>
+    /// <param name="currentPage">The current page number to save.</param>
+    /// <param name="status">The media entry status to apply to the library entry.</param>
+    /// <param name="score">The optional score to save for the manga.</param>
+    /// <returns>A task that returns the API result containing the server message response.</returns>
     public static Task<ApiResult<MessageResponse>> UpdateProgressAsync(
         int mangaId,
         int currentChapter,
@@ -188,11 +186,17 @@ public static class ApiClient
         return SendAsync<MessageResponse>(
             HttpMethod.Patch, $"manga/progress/{mangaId}", request, auth: true);
     }
-    
+
+    /// <summary>Asynchronously retrieves the manga associated with the specified identifier.</summary>
+    /// <param name="id">The identifier of the manga to retrieve.</param>
+    /// <returns>A task that represents the asynchronous operation. The task result contains the requested manga.</returns>
     public static Task<ApiResult<Manga>> GetMangaAsync(int id)
         => SendAsync<Manga>(HttpMethod.Get, $"manga/{id}", null, auth: true);
-    
-    /// <summary>GET /manga/{id}/file/{chapter} — downloads the .cbz to CacheDirectory. Value = local path.</summary>
+
+    /// <summary>Downloads the specified manga chapter from the configured server to the local cache.</summary>
+    /// <param name="mangaId">The identifier of the manga containing the chapter.</param>
+    /// <param name="chapter">The chapter number to download.</param>
+    /// <returns>An API result containing the cached file path, or null if the download fails or no server is configured.</returns>
     public static async Task<ApiResult<string>?> DownloadChapterAsync(
         int mangaId, int chapter)
     {
@@ -271,6 +275,9 @@ public static class ApiClient
 
     // Internals
 
+    /// <summary>Applies the saved bearer authentication token to the specified HTTP request when one is available.</summary>
+    /// <param name="request">The HTTP request message to update with the authorization header.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     private static async Task ApplyAuthAsync(HttpRequestMessage request)
     {
         var token = await SecureStorageService.GetAuthTokenAsync();
@@ -278,7 +285,15 @@ public static class ApiClient
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    private static async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string endpoint, object? body, bool auth)
+    /// <summary>Sends a request to the API and returns the response as a result wrapper.</summary>
+    /// <typeparam name="T">The expected type of the response value.</typeparam>
+    /// <param name="method">The HTTP method to use.</param>
+    /// <param name="endpoint">The relative API endpoint path.</param>
+    /// <param name="body">The request body to serialize, or null when no body is required.</param>
+    /// <param name="auth">Whether authentication should be included with the request.</param>
+    /// <returns>An API result containing the response value, or an error if the request fails.</returns>
+    private static async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string endpoint, object? body,
+        bool auth = true)
     {
         if (_http is null)
             return new ApiResult<T>(default, new ApiError("No server configured."));
@@ -351,6 +366,15 @@ public static class ApiClient
         catch (Exception ex)
         {
             return new ApiResult<T>(default, new ApiError("[Exception] " + ex.Message));
+        }
+    }
+    
+    // Synchronus Operations for UI 
+    public static class UI
+    {
+        public static ApiResult<LoginResponse> AutoLogin()
+        {
+            return TryAutoLoginAsync().GetAwaiter().GetResult();
         }
     }
 }

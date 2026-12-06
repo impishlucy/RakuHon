@@ -2,10 +2,18 @@ using MySqlConnector;
 
 namespace RakuHon.Server;
 
+/// <summary>
+/// Provides asynchronous database access operations for users, manga records, library progress, and manga file metadata.
+/// </summary>
 public static class Database
 {
     // User operations
-    
+
+    /// <summary>
+    /// Asynchronously retrieves a user from the database by username.
+    /// </summary>
+    /// <param name="username">The username to search for.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains the matching user if found; otherwise, null.</returns>
     public static async Task<User?> GetUserByUsernameAsync(string username)
     {
         if (Globals.IsDebug)
@@ -39,7 +47,13 @@ public static class Database
         
         return null;
     }
-    
+
+    /// <summary>
+    /// Asynchronously creates a new user record in the database with the specified username and password hash.
+    /// </summary>
+    /// <param name="username">The username for the new user.</param>
+    /// <param name="passwordHash">The hashed password to store for the new user.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains the generated user ID.</returns>
     public static async Task<int> CreateUserAsync(string username, string passwordHash)
     {
         if (Globals.IsDebug)
@@ -66,7 +80,12 @@ public static class Database
         
         return id;
     }
-    
+
+    /// <summary>
+    /// Asynchronously updates the last login timestamp for the specified user.
+    /// </summary>
+    /// <param name="userId">The identifier of the user whose last login timestamp should be updated.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public static async Task UpdateLastLoginAsync(int userId)
     {
         if (Globals.IsDebug)
@@ -87,6 +106,12 @@ public static class Database
     }
     
     // Manga operations
+
+    /// <summary>
+    /// Asynchronously retrieves a manga record from the database by its identifier.
+    /// </summary>
+    /// <param name="id">The unique identifier of the manga to retrieve.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains the matching manga if found; otherwise, null.</returns>
     public static async Task<Manga?> GetMangaByIdAsync(int id)
     {
         if (Globals.IsDebug)
@@ -128,7 +153,11 @@ public static class Database
         
         return null;
     }
-    
+
+    /// <summary>
+    /// Asynchronously retrieves all manga records from the database, ordered by title.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation. The task result contains a list of all manga records, or an empty list if no records are found.</returns>
     public static async Task<List<Manga>> GetAllMangaAsync()
     {
         if (Globals.IsDebug)
@@ -181,7 +210,12 @@ public static class Database
         
         return manga;
     }
-    
+
+    /// <summary>
+    /// Asynchronously inserts a manga record into the database or updates the existing record with the same identifier.
+    /// </summary>
+    /// <param name="manga">The manga data to insert or update.</param>
+    /// <returns>A task representing the asynchronous database operation.</returns>
     public static async Task UpsertMangaAsync(Manga manga)
     {
         if (Globals.IsDebug)
@@ -221,6 +255,12 @@ public static class Database
     }
     
     // Library operations
+
+    /// <summary>
+    /// Asynchronously retrieves all library entries associated with the specified user.
+    /// </summary>
+    /// <param name="userId">The identifier of the user whose library entries should be retrieved.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains a list of library entries for the user, or an empty list if none are found.</returns>
     public static async Task<List<LibraryEntry>> GetLibraryEntriesByUserIdAsync(int userId)
     {
         if (Globals.IsDebug)
@@ -280,7 +320,17 @@ public static class Database
         
         return entries;
     }
-    
+
+    /// <summary>
+    /// Asynchronously inserts or updates a user's reading progress for a manga entry in the library.
+    /// </summary>
+    /// <param name="userId">The identifier of the user whose progress is being updated.</param>
+    /// <param name="mangaId">The identifier of the manga associated with the progress entry.</param>
+    /// <param name="chapter">The current chapter number reached by the user.</param>
+    /// <param name="page">The current page number reached by the user.</param>
+    /// <param name="status">The optional media entry status to store for the library entry.</param>
+    /// <param name="score">The optional score assigned by the user to the manga.</param>
+    /// <returns>A task representing the asynchronous database operation.</returns>
     public static async Task UpdateProgressAsync(int userId, int mangaId, int chapter, int page, AniObject.MediaEntryStatus? status, int? score)
     {
         if (Globals.IsDebug)
@@ -315,6 +365,12 @@ public static class Database
     }
     
     // File operations
+
+    /// <summary>
+    /// Asynchronously retrieves all file records associated with the specified manga, ordered by chapter number.
+    /// </summary>
+    /// <param name="mangaId">The identifier of the manga whose file records should be retrieved.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains a list of matching manga files, or an empty list if no files are found.</returns>
     public static async Task<List<MangaFile>> GetFilesByMangaIdAsync(int mangaId)
     {
         if (Globals.IsDebug)
@@ -361,7 +417,13 @@ public static class Database
 
         return files;
     }
-    
+
+    /// <summary>
+    /// Asynchronously retrieves the manga file associated with the specified manga and chapter.
+    /// </summary>
+    /// <param name="mangaId">The identifier of the manga to search for.</param>
+    /// <param name="chapter">The chapter number to search for.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains the matching manga file if found; otherwise, null.</returns>
     public static async Task<MangaFile?> GetFileByMangaAndChapterAsync(int mangaId, int chapter)
     {
         if (Globals.IsDebug)
@@ -409,7 +471,12 @@ public static class Database
         
         return null;
     }
-    
+
+    /// <summary>
+    /// Asynchronously inserts or updates a manga file record in the database.
+    /// </summary>
+    /// <param name="file">The manga file metadata to save.</param>
+    /// <returns>A task representing the asynchronous database operation.</returns>
     public static async Task UpsertFileAsync(MangaFile file)
     {
         if (Globals.IsDebug)
@@ -437,7 +504,12 @@ public static class Database
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] File for manga id {file.MangaId} and chapter {file.ChapterNumber} upserted.");
     }
-    
+
+    /// <summary>
+    /// Asynchronously deletes a manga file record from the database by its identifier.
+    /// </summary>
+    /// <param name="id">The identifier of the manga file record to delete.</param>
+    /// <returns>A task representing the asynchronous delete operation.</returns>
     public static async Task DeleteFileAsync(int id)
     {
         if (Globals.IsDebug)
@@ -456,6 +528,11 @@ public static class Database
             Console.WriteLine($"[Database] File with id {id} deleted .");
     }
 
+    /// <summary>
+    /// Asynchronously removes the user with the specified identifier from the database.
+    /// </summary>
+    /// <param name="userId">The identifier of the user to remove. If null, no action is performed.</param>
+    /// <returns>A task representing the asynchronous delete operation.</returns>
     public static async Task RemoveUserAsync(int? userId)
     {
         if (userId == null)

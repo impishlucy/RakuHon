@@ -1,43 +1,67 @@
 namespace RakuHon;
 
+/// <summary>
+/// Provides centralized access to application settings stored in persistent preferences.
+/// </summary>
 public static class SettingsService
 {
-    public static event Action? Changed;
-    
-    public static string UserName
-    {
-        get => Preferences.Get("username", "");
-        set { Preferences.Set("username", value); Changed?.Invoke(); }
-    }
-    
+    /// <summary>
+    /// Occurs when one or more application settings have been changed.
+    /// </summary>
+    public static event Action? UIChanged;
+
+    /// <summary>
+    /// Gets or sets the application user interface theme stored in persistent preferences.
+    /// </summary>
     public static AppTheme Theme
     {
-        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Light)));
-        set { Preferences.Set("ui_theme", value.ToString().ToLower()); Changed?.Invoke(); }
+        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Unspecified)));
+        set { Preferences.Set("ui_theme", value.ToString().ToLower()); UIChanged?.Invoke(); }
     }
-    
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the app content extends into the display cutout area behind the device notch.
+    /// </summary>
     public static bool ExtendBehindNotch
     {
         get => Preferences.Get("ui_extend_notch", true);
-        set { Preferences.Set("ui_extend_notch", value); Changed?.Invoke(); }
+        set { Preferences.Set("ui_extend_notch", value); UIChanged?.Invoke(); }
     }
     
-    public static bool AutoDownload
+    /// <summary>
+    /// Gets or sets whether swipe-back navigation is allowed.
+    /// </summary>
+    public static bool AllowSwipeBack
     {
-        get => Preferences.Get("auto_download", false);
-        set { Preferences.Set("auto_download", value); Changed?.Invoke(); }
+        get => Preferences.Get("swipe_back", true);
+        set { Preferences.Set("swipe_back", value); UIChanged?.Invoke(); }
     }
     
+    /// <summary>
+    /// Gets or sets the saved user name used for authentication and automatic sign-in.
+    /// </summary>
+    public static string UserName
+    {
+        get => Preferences.Get("username", "");
+        set => Preferences.Set("username", value);
+    }
+
+    /// <summary>
+    /// Gets or sets the number of chapters to keep in the local chapter cache.
+    /// </summary>
     public static int ChapterSize
     {
         get => Preferences.Get("cache_size", 5);
-        set { Preferences.Set("cache_size", value); Changed?.Invoke(); }
+        set => Preferences.Set("cache_size", value);
     }
 
+    /// <summary>
+    /// Gets or sets the base URL of the server used for API communication.
+    /// </summary>
     public static string ServerUrl
     {
         get => Preferences.Get("server_url", "");
-        set { Preferences.Set("server_url", value); Changed?.Invoke(); }
+        set => Preferences.Set("server_url", value);
     }
     
 }

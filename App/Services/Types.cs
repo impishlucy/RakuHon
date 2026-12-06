@@ -2,8 +2,9 @@ using SQLite;
 
 namespace RakuHon;
 
-// --- CLASSES ---
-
+/// <summary>
+/// Represents an application user persisted in the Users table.
+/// </summary>
 [Table("Users")]
 public class User
 {
@@ -20,6 +21,9 @@ public class User
     public DateTime LastLoginAt { get; set; }
 }
 
+/// <summary>
+/// Represents a manga title persisted in the Manga table with its metadata, status, storage details, and update information.
+/// </summary>
 [Table("Manga")]
 public class Manga
 {
@@ -50,6 +54,9 @@ public class Manga
     public bool IsAdult { get; set; }
 }
 
+/// <summary>
+/// Represents a persisted manga library entry for a user, including reading progress, status, score, and activity timestamps.
+/// </summary>
 [Table("LibraryEntries")]
 public class LibraryEntry
 {
@@ -73,6 +80,9 @@ public class LibraryEntry
     public DateTime LastReadAt { get; set; }
 }
 
+/// <summary>
+/// Represents a stored manga chapter file entry persisted in the MangaFiles table.
+/// </summary>
 [Table("MangaFiles")]
 public class MangaFile
 {

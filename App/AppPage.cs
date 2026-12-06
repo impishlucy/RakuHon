@@ -48,7 +48,7 @@ public class AppPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        SettingsService.Changed += ApplyUiSettings;
+        SettingsService.UIChanged += ApplyUiSettings;
         if (Application.Current is { } app)
             app.RequestedThemeChanged += OnThemeChanged;
         ApplyUiSettings();
@@ -57,7 +57,7 @@ public class AppPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        SettingsService.Changed -= ApplyUiSettings;
+        SettingsService.UIChanged -= ApplyUiSettings;
         if (Application.Current is { } app)
             app.RequestedThemeChanged -= OnThemeChanged;
     }
@@ -76,7 +76,7 @@ public class AppPage : ContentPage
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
         _safe.SafeAreaEdges = extend ? SafeAreaEdges.All : SafeAreaEdges.None;
 
-        bool swipe = AppContext.AllowSwipeBack
+        bool swipe = SettingsService.AllowSwipeBack
                      && (DeviceInfo.Platform == DevicePlatform.Android || DeviceInfo.Platform == DevicePlatform.iOS)
                      && Application.Current?.RequestedTheme == AppTheme.Dark;
 
@@ -84,12 +84,10 @@ public class AppPage : ContentPage
             _root.GestureRecognizers.Add(_swipeBack);
         else if (!swipe && _root.GestureRecognizers.Contains(_swipeBack))
             _root.GestureRecognizers.Remove(_swipeBack);
-
         
-        OnPropertyChanged(nameof(AppContext.IsLight));
-        OnPropertyChanged(nameof(AppContext.IsDark));
         OnUiSettingsApplied();
     }
+    
 
     async Task GoBackAsync()
     {

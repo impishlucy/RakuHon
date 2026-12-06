@@ -3,13 +3,19 @@ using Kavita.AniListNet;
 
 namespace RakuHon.Server;
 
+/// <summary>
+/// Provides static routines for scanning manga storage locations and synchronizing discovered content with the server database.
+/// </summary>
 public static class StorageScanner
 {
     private static readonly Regex ChapterRegex = new(@"_(\d+)\.cbz$", RegexOptions.Compiled);
 
     /// <summary>
-    /// Scans the entire manga directory. Only run on startup or when manually triggered.
+    /// Scans all manga folders in the configured storage directory and synchronizes discovered manga and CBZ files with the database.
     /// </summary>
+    /// <return>
+    /// A task that represents the asynchronous full scan operation.
+    /// </return>
     public static async Task FullScan()
     {
         Console.WriteLine("[Scanner/FullScan] Starting full manga directory scan...");
@@ -49,8 +55,14 @@ public static class StorageScanner
     }
 
     /// <summary>
-    /// Scans a specific path (file or folder). Handles both intelligently.
+    /// Scans a specified manga folder or CBZ file and synchronizes the discovered content with the database.
     /// </summary>
+    /// <param name="path">
+    /// The path to a manga directory or CBZ file to scan.
+    /// </param>
+    /// <return>
+    /// A task that represents the asynchronous manual scan operation.
+    /// </return>
     public static async Task ScanManually(string path)
     {
         if (Globals.IsDebug)
@@ -161,8 +173,14 @@ public static class StorageScanner
     }
 
     /// <summary>
-    /// Creates a new manga entry from a folder path using AniList metadata.
+    /// Maps a new manga folder to AniList metadata, creates a manga record, saves it to the database, and returns the created manga.
     /// </summary>
+    /// <param name="folderPath">
+    /// The path to the folder containing the manga files.
+    /// </param>
+    /// <return>
+    /// A task that represents the asynchronous mapping operation. The task result contains the created manga, or null if no matching AniList entry is found.
+    /// </return>
     private static async Task<Manga?> MapNewManga(string folderPath)
     {
         if (Globals.IsDebug)
@@ -210,8 +228,20 @@ public static class StorageScanner
     }
 
     /// <summary>
-    /// Maps a CBZ file to a manga entry if it doesn't already exist.
+    /// Maps a newly discovered CBZ manga file to the specified manga by extracting its chapter number and adding it to the database when it does not already exist.
     /// </summary>
+    /// <param name="mangaId">
+    /// The identifier of the manga to associate with the discovered file.
+    /// </param>
+    /// <param name="fullPath">
+    /// The full file system path to the CBZ file.
+    /// </param>
+    /// <param name="fileName">
+    /// The name of the CBZ file used to parse the chapter number.
+    /// </param>
+    /// <return>
+    /// A task that represents the asynchronous file mapping operation.
+    /// </return>
     private static async Task MapNewMangaFile(int mangaId, string fullPath, string fileName)
     {
         if (Globals.IsDebug)

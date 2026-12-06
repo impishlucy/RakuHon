@@ -14,6 +14,6 @@
         x:Name="LoadPage"
         Route="Main" />
     
-    <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:MainMenu}" />
+    <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:Library}" />
 
 </Shell>
