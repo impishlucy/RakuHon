@@ -68,9 +68,9 @@ public static class Database
     {
         public static string Username()
         {
-            var db = GetConnectionAsync().GetAwaiter().GetResult();
+            var db = GetConnectionAsync().Result;
             
-            var user = db.Table<User>().FirstOrDefaultAsync().GetAwaiter().GetResult();
+            var user = db.Table<User>().FirstOrDefaultAsync().Result;
             
             if (user == null)
             {

@@ -30,7 +30,7 @@ public class User
 /// </summary>
 public class Manga
 {
-    [Key]
+    [Required, Key]
     public int Id { get; set; }
 
     [Required, MaxLength(200)]
@@ -98,13 +98,29 @@ public class MangaFile
     [Required, MaxLength(500)]
     public string FilePath { get; set; } = string.Empty;
     
+    [Required]
     public DateTime LastModified { get; set; }
+}
+
+/// <summary>
+/// Represents the Database Table for InviteCodes
+/// </summary>
+public class RegisterCode
+{
+    [Key]
+    public int Id { get; set; }
+
+    [Required, MaxLength(8)]
+    public string Code { get; set; } = string.Empty;
+    
+    [Required]
+    public DateTime ExpiresAt { get; set; }
 }
 
 // --- API REQUESTS & RESPONSES ---
 
 public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
-public record RegisterRequest(string Username, string Password, string code);
+public record RegisterRequest(string Username, string Password, string InviteCode);
 public record LoginRequest(string Username, string Password);
 public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
 

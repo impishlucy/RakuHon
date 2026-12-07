@@ -55,8 +55,11 @@ public static class Database
     /// </summary>
     /// <param name="user">The User object from the updated user object..</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public static async Task<bool?> CanUserRegister()
+    public static async Task<int> CanUserRegisterAsync()
     {
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Checking if user can register.");
+        
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
         
@@ -67,19 +70,37 @@ public static class Database
         await using var cmd = new MySqlCommand(sql, connection);
         await using var reader = await cmd.ExecuteReaderAsync();
         
+        if (!reader.HasRows)
+        {
+            if (Globals.IsDebug)
+                Console.WriteLine($"[Database] First user, allowing registration.");
+            connection.CloseAsync().GetAwaiter();
+            return 0;
+        }
+        
         if (await reader.ReadAsync())
         {
-            if (!reader.HasRows) return true;
             
             var code = reader.GetString(1);
             
-            if (string.IsNullOrEmpty(code)) return false;
+            if (string.IsNullOrEmpty(code))
+            {
+                Console.WriteLine($"[ERROR] [Database] Registration code is null or empty ?!?");
+                // How even ? I guess better safe than sorry
+                connection.CloseAsync().GetAwaiter();
+                return -1;
+            }
             
-            return true;
+            if (Globals.IsDebug)
+                Console.WriteLine($"[Database] Has invite codes, allowing registration.");
+            connection.CloseAsync().GetAwaiter();
+            return 1;
         }
         
+        // How can we even get here? SQL Failure i guess ?
+        Console.WriteLine($"[ERROR] [Database] Failed to read data from database.");
         connection.CloseAsync().GetAwaiter();
-        return null;
+        return -1;
     }
 
     /// <summary>
@@ -115,22 +136,22 @@ public static class Database
             await using var reader = await cmd2.ExecuteReaderAsync();
             
             bool isValid = false;
-        
-            while (await reader.ReadAsync())
-            {
-                if (!reader.HasRows)
-                {
-                    // Admin has no invite codes set up.
-                    connection.CloseAsync().GetAwaiter();
-                    return -1;
-                }
             
+            if (!reader.HasRows)
+            {
+                // Admin has no invite codes set up.
+                connection.CloseAsync().GetAwaiter();
+                return -1;
+            }
+        
+            if (await reader.ReadAsync())
+            {
                 var code = reader.GetString(1);
             
                 if (code != inviteCode)
                 {
                     // This Code does not match.
-                    continue;
+                    return -1;
                 }
                 
                 var validUntil = reader.GetDateTime(2);
@@ -138,15 +159,14 @@ public static class Database
                 if (validUntil < DateTime.UtcNow)
                 {
                     // This Code has expired.
-                    await DeleteInviteCode(code);
+                    await DeleteInviteCodeAsync(code);
                     connection.CloseAsync().GetAwaiter();
                     return -2;
                 }
                 
                 // Code is valid, delete the code and create the user.
                 isValid = true;
-                await DeleteInviteCode(code);
-                break;
+                await DeleteInviteCodeAsync(code);
             }
             
             if (!isValid)
@@ -162,13 +182,13 @@ public static class Database
             VALUES (@username, @passwordHash, @createdAt, @lastLoginAt);
             SELECT LAST_INSERT_ID() FROM Users;";
         
-        await using var cmd4 = new MySqlCommand(sql, connection);
-        cmd4.Parameters.AddWithValue("@username", username);
-        cmd4.Parameters.AddWithValue("@passwordHash", passwordHash);
-        cmd4.Parameters.AddWithValue("@createdAt", DateTime.UtcNow);
-        cmd4.Parameters.AddWithValue("@lastLoginAt", DateTime.UtcNow);
+        await using var cmd3 = new MySqlCommand(sql, connection);
+        cmd3.Parameters.AddWithValue("@username", username);
+        cmd3.Parameters.AddWithValue("@passwordHash", passwordHash);
+        cmd3.Parameters.AddWithValue("@createdAt", DateTime.UtcNow);
+        cmd3.Parameters.AddWithValue("@lastLoginAt", DateTime.UtcNow);
         
-        id = Convert.ToInt32(await cmd4.ExecuteScalarAsync());
+        id = Convert.ToInt32(await cmd3.ExecuteScalarAsync());
         
         if (Globals.IsDebug)
             Console.WriteLine($"[Database] Created user with id {id} in Database.");
@@ -181,11 +201,14 @@ public static class Database
     /// Asynchronously creates a new invite code in the database.
     /// </summary>
     /// <returns>A task representing the asynchronous operation, that contains the new invite code.</returns>
-    public static async Task<string> CreateNewInviteCode()
+    public static async Task<string> CreateNewInviteCodeAsync()
     {
         
-        const string chars = "0123456789";
-        string inviteCode = RandomNumberGenerator.GetString(chars, 4) + "-" + RandomNumberGenerator.GetString(chars, 4);
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Creating new invite code.");
+        
+        const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        string inviteCode = RandomNumberGenerator.GetString(chars, 8);
         
         await using var connection = DB.GetConnection();
         await connection.OpenAsync(); 
@@ -198,6 +221,11 @@ public static class Database
         cmd.Parameters.AddWithValue("@code", inviteCode);
         cmd.Parameters.AddWithValue("@expires", DateTime.UtcNow.AddHours(2));
         
+        await cmd.ExecuteNonQueryAsync();
+        
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Created new invite code.");
+        
         connection.CloseAsync().GetAwaiter();
         return inviteCode;
     }
@@ -207,8 +235,48 @@ public static class Database
     /// </summary>
     /// <param name="inviteCode">The invite code to delete.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public static async Task DeleteInviteCode(string inviteCode)
+    public static async Task<List<RegisterCode>> GetAllInvitesAsync()
     {
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Getting all invite codes.");
+        
+        List<RegisterCode> codes = new List<RegisterCode>();
+
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync();
+        
+        var sql = "SELECT * FROM RegisterCodes";
+        
+        await using var cmd = new MySqlCommand(sql, connection);
+        await using var reader = await cmd.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+        {
+            codes.Add(new RegisterCode
+            {
+                Id = reader.GetInt32(0),
+                Code = reader.GetString(1),
+                ExpiresAt = reader.GetDateTime(2)
+            });
+        }
+        
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Retrieved all invite codes.");
+        
+        connection.CloseAsync().GetAwaiter();
+        
+        return codes;
+    }
+    
+    /// <summary>
+    /// Asynchronously gets all invite codes in the database.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation, that contains a List of strings</returns>
+    public static async Task DeleteInviteCodeAsync(string inviteCode)
+    {
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Deleting invite code.");
+
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
         
@@ -218,6 +286,9 @@ public static class Database
         await using var cmd = new MySqlCommand(sql, connection);
         cmd.Parameters.AddWithValue("@code", inviteCode);
         await cmd.ExecuteNonQueryAsync();
+        
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Deleted invite code.");
         
         connection.CloseAsync().GetAwaiter();
     }
@@ -230,6 +301,9 @@ public static class Database
     /// <returns>A task representing the asynchronous operation.</returns>
     public static async Task UpdatePasswordAsync(int id, string passwordHash)
     {
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Updating password hash for user {id}.");
+        
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
         
@@ -242,6 +316,11 @@ public static class Database
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@passwordHash", passwordHash);
         
+        await cmd.ExecuteNonQueryAsync();
+        
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Database] Updated password hash for user {id}.");
+
         connection.CloseAsync().GetAwaiter();
     }
 

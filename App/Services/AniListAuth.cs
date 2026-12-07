@@ -1,3 +1,5 @@
+using Kavita.AniListNet;
+
 namespace RakuHon;
 
 /// <summary>
@@ -14,7 +16,7 @@ public static class AniListAuth
     /// <return>
     /// A task that resolves to the AniList access token if authentication succeeds; otherwise, <c>null</c> if authentication is canceled or no token is returned.
     /// </return>
-    public static string NewLogin()
+    public static bool NewLogin()
     {
         try
         {
@@ -22,17 +24,31 @@ public static class AniListAuth
             
             var result =  WebAuthenticator.AuthenticateAsync(
                 new Uri(authUrl),
-                new Uri(RedirectUri)).GetAwaiter().GetResult();
+                new Uri(RedirectUri)).Result;
 
-            if (string.IsNullOrEmpty(result.AccessToken)) return "";
+            if (string.IsNullOrEmpty(result.AccessToken))
+            {
+                Globals.RaiseError("AniList API failed to return access token, try again.");
+                return false;
+            }
+
+            var client = new AniClient();
             
-            SecureStorageService.UI.SetAniListToken(result.AccessToken);
-            return result.AccessToken;
+            var success = client.TryAuthenticateAsync(result.AccessToken).Result;
+            
+            if (!success)
+            {
+                Globals.RaiseError("AniList API returned an invalid token, try again.");
+                return false;
+            }
+            
+            SecStorage.UI.SetAniListToken(result.AccessToken);
+            return true;
         }
         catch (TaskCanceledException)
         {
             Globals.RaiseError("Login was canceled.");
-            return "";
+            return false;
         }
     }
 }

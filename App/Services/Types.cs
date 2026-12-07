@@ -100,10 +100,23 @@ public class MangaFile
     public DateTime LastModified { get; set; }
 }
 
+/// <summary>
+/// Represents the Database Table for InviteCodes
+/// </summary>
+public class RegisterCode
+{
+    public int Id { get; set; }
+
+    [MaxLength(8)]
+    public string Code { get; set; } = string.Empty;
+    
+    public DateTime ExpiresAt { get; set; }
+}
+
 // --- API REQUESTS & RESPONSES ---
 
 public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
-public record RegisterRequest(string Username, string Password);
+public record RegisterRequest(string Username, string Password, string InviteCode);
 public record LoginRequest(string Username, string Password);
 public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
 

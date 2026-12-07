@@ -12,10 +12,10 @@
                              HorizontalOptions="Center"
                              Spacing="50">
             <Label x:Key="Headline" Text="Account"/>
-            <Entry x:Name="Username" ReturnType="Next" Placeholder="Name"/>
-            <Entry x:Name="Password" IsPassword="True" Placeholder="********"/>
-            <Label x:Key="InfoSmall" x:Name="InviteInfo" Text="Registering ? You need a code." IsEnabled="False" IsVisible="False"/>
-            <Entry x:Name="InviteCode" IsPassword="True" Placeholder="********" IsEnabled="False" IsVisible="False"/>
+            <Entry x:Name="Username" ReturnType="Next" Placeholder="Name" MaxLength="16"/>
+            <Entry x:Name="Password" IsPassword="True" Placeholder="********" Completed="Password_OnCompleted" TextChanged="Password_OnTextChanged" MaxLength="128"/>
+            <Entry x:Name="InviteCode" IsPassword="True" Placeholder="********" IsEnabled="False" IsVisible="False" Completed="InviteCode_OnCompleted" TextChanged="InviteCode_OnTextChanged"/>
+            <Label x:Key="InfoSmall" x:Name="InviteInfo" Text="Registering ? You need a code." IsVisible="False"/>
             <Button x:Name="AuthButton" IsEnabled="False" Clicked="TryAuthenticate"/>
         </VerticalStackLayout>
     </Grid>

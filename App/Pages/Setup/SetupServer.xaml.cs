@@ -12,6 +12,11 @@ public partial class SetupServer
     public SetupServer()
     {
         InitializeComponent();
+
+        if (SettingsService.ServerUrl != "")
+        {
+            ServerUrl.Text = SettingsService.ServerUrl;
+        }
     }
 
     private void SaveAndTestServerURL(object? sender, EventArgs e)

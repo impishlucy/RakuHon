@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<local:AppPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               xmlns:local="clr-namespace:RakuHon"
+               x:Class="RakuHon.SetupAniList"
+               Title="SetupAniList">
+
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout Grid.Row="1"
+                             VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             Spacing="50">
+            <Label x:Key="Headline" Text="Connect AniList Account"/>
+            <Button x:Name="Login" Text="Login with Browser" Clicked="TryAniListLogin"/>
+            <Button x:Name="SkipLogin" Text="Skip" Clicked="Skip"/>
+        </VerticalStackLayout>
+    </Grid>
+
+</local:AppPage>

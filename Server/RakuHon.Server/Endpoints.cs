@@ -18,11 +18,16 @@ public static class Endpoints
         app.MapGet("/health", () => Results.Ok("Server is running."));
         
         // Auth endpoints
-        app.MapGet("/auth/checkregister", () =>
+        app.MapGet("/auth/check", async () =>
         {
+            var canRegister = await Database.CanUserRegisterAsync();
             
+            if (canRegister == -1)
+            {
+                return Results.Forbid();
+            }
             
-            return Results.Ok();
+            return Results.Ok(canRegister);
         });
         
         app.MapPost("/auth/register", async (RegisterRequest request) =>
@@ -38,6 +43,12 @@ public static class Endpoints
             {
                 return Results.Conflict(new ApiResult<LoginResponse>(default,
                     new ApiError("Username already exists")));
+            }
+            
+            if (request.Username.Length < 3 || request.Username.Length > 16)
+            {
+                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                    new ApiError("Username must be 3-16 characters")));
             }
 
             if (request.Password.Length < 8 || request.Password.Length > 128)
@@ -59,9 +70,9 @@ public static class Endpoints
                     new ApiError("Password must contain at least one special character")));
             }
 
-            var canRegister = await Database.CanUserRegister();
+            var canRegister = await Database.CanUserRegisterAsync();
             
-            if (!canRegister.HasValue || !canRegister.Value)
+            if (canRegister == -1)
             {
                 return Results.BadRequest(new ApiResult<LoginResponse>(default,
                     new ApiError("Registration is currently not allowed")));
@@ -75,7 +86,7 @@ public static class Endpoints
                     new ApiError("Failed to secure password, please try again (maybe with another password).")));
             }
             
-            var userId = await Database.CreateUserAsync(request.Username, passwordHash, request.code);
+            var userId = await Database.CreateUserAsync(request.Username, passwordHash, request.InviteCode);
             
             if (userId == -1)
             {
@@ -172,6 +183,24 @@ public static class Endpoints
             
             await Database.RemoveUserAsync(userId);
             return Results.Ok();
+        });
+
+        app.MapPut("/account/invite", async (HttpContext context) =>
+        {
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (!userId.HasValue || userId.Value != 1) // Only allow admin to create invites
+                return Results.Unauthorized();
+
+            return Results.Ok(await Database.CreateNewInviteCodeAsync());
+        });
+        
+        app.MapGet("/account/invites", async (HttpContext context) =>
+        {
+            var userId = await AuthMiddleware.GetUserId(context);
+            if (!userId.HasValue || userId.Value != 1) // Only allow admin to handle invites
+                return Results.Unauthorized();
+
+            return Results.Ok(await Database.GetAllInvitesAsync());
         });
 
         // Library endpoints

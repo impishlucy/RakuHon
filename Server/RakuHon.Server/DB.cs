@@ -86,7 +86,8 @@ public static class DB
                 Description TEXT,
                 Status VARCHAR(50) NOT NULL,
                 StoragePath VARCHAR(500),
-                LastUpdated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                LastUpdated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                IsAdult BOOLEAN NOT NULL DEFAULT FALSE
             );
             
             CREATE TABLE IF NOT EXISTS LibraryEntries (
@@ -109,7 +110,6 @@ public static class DB
                 MangaId INT NOT NULL,
                 ChapterNumber INT NOT NULL,
                 FilePath VARCHAR(500) NOT NULL,
-                FileSizeBytes BIGINT NOT NULL,
                 LastModified DATETIME NOT NULL,
                 FOREIGN KEY (MangaId) REFERENCES Manga(Id) ON DELETE CASCADE,
                 UNIQUE KEY unique_manga_chapter (MangaId, ChapterNumber)
@@ -117,7 +117,7 @@ public static class DB
 
             CREATE TABLE IF NOT EXISTS RegisterCodes (
                 Id INT AUTO_INCREMENT PRIMARY KEY,
-                Code VARCHAR(50) NOT NULL,
+                Code VARCHAR(8) NOT NULL,
                 ExpiresAt DATETIME NOT NULL
             );
         ";

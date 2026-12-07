@@ -54,15 +54,15 @@ public static class AniListService
     /// Gets an authenticated AniList client with interactive queue priority.
     /// </summary>
     /// <return>A task that returns the authenticated AniList client, or null if authentication cannot be completed.</return>
-    public static Task<AniClient?> GetClientAsync()
-        => EnqueueAsync(Priorities.Interactive, GetClientCoreAsync);
+    public static AniClient? GetClient()
+        => EnqueueAsync(Priorities.Interactive, GetClientCoreAsync).Result;
 
     /// <summary>
     /// Gets the authenticated user's AniList manga library with interactive queue priority.
     /// </summary>
     /// <return>A task that returns the authenticated user's AniList manga library, or null if it cannot be retrieved.</return>
-    public static Task<MediaEntryList?> GetUserLibraryAsync()
-        => FetchUserLibraryAsync(Priorities.Interactive);
+    public static MediaEntryList? GetUserLibrary()
+        => FetchUserLibraryAsync(Priorities.Interactive).Result;
 
     /// <summary>
     /// Gets the authenticated user's AniList media list entry for the specified media item.
@@ -70,8 +70,8 @@ public static class AniListService
     /// </summary>
     /// <param name="mediaId">The AniList media identifier to retrieve the entry for.</param>
     /// <returns>A task that returns the media entry when found; otherwise, null.</returns>
-    public static Task<MediaEntry?> GetMediaEntryAsync(int mediaId)
-        => EnqueueAsync(Priorities.Interactive, () => GetMediaEntryCoreAsync(mediaId));
+    public static MediaEntry? GetMediaEntry(int mediaId)
+        => EnqueueAsync(Priorities.Interactive, () => GetMediaEntryCoreAsync(mediaId)).Result;
 
     /// <summary>
     /// Queues a fire-and-forget AniList reading progress update to be processed by the request queue.
@@ -81,6 +81,13 @@ public static class AniListService
     public static void QueueProgressUpdate(int mangaId, int progress)
         => Enqueue(Priorities.Progress, () => PushProgressWithRetryAsync(mangaId, progress, 1));
 
+
+    /// <summary>
+    /// Synchronizes the local library with the user's AniList library entries.
+    /// </summary>
+    public static void SyncLibraryFromAniList()
+        => Enqueue(Priorities.Sync, SyncLibraryFromAniListAsync);
+
     /// <summary>
     /// Synchronizes the local library with the user's AniList library entries.
     /// </summary>
@@ -89,6 +96,7 @@ public static class AniListService
     {
         try
         {
+            
             var anilistEntries = await FetchUserLibraryAsync(Priorities.Sync);
             if (anilistEntries == null) return;
 
@@ -325,7 +333,7 @@ public static class AniListService
             return _client;
         }
 
-        var token = await SecureStorageService.GetAniListTokenAsync();
+        var token = await SecStorage.GetAniListTokenAsync();
         if (token == null)
         {
             Globals.RaiseError("Not authenticated with AniList.");

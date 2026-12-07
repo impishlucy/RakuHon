@@ -11,30 +11,38 @@ public partial class AppShell
     
         Globals.Error += ShowErrorToast;
 
-        if (string.IsNullOrEmpty(SettingsService.UserName))
+        if (string.IsNullOrEmpty(SettingsService.UserName)) 
         {
             if (string.IsNullOrEmpty(Database.UI.Username()))
             {
+                // Either new user or severely broken data
                 Globals.LogoutUser();
                 LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
             }
+            // Repair Bugged App State
+            SettingsService.UserName = Database.UI.Username();
         }
-        else
+        
+        if (SettingsService.Theme == AppTheme.Unspecified)
         {
-            if (string.IsNullOrEmpty(SettingsService.UserName))
-            {
-                SettingsService.UserName = Database.UI.Username();
-            }
-            var login = ApiClient.UI.AutoLogin();
+            LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
+        }
+        
+        var api = ApiClient.UI.TestApi(SettingsService.ServerUrl);
 
-            if (login.Error is not null && login.Error.Message.Equals("Invalid username or password", StringComparison.OrdinalIgnoreCase) || login.Error is not null && login.Error.Message.Equals("No saved credentials.", StringComparison.OrdinalIgnoreCase))
-            {
-                // Authentication failed, logout and show setup page
-                Globals.LogoutUser();
-                LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
-            }
+        if (api != "OK")
+        {
+            // Offline but we have userdata, so start in Offlinemode
             LoadPage.ContentTemplate = new DataTemplate(typeof(Library));
         }
+
+        // Logged in and authenticated, show library page
+        ApiClient.UI.AutoLogin();
+        
+        if (!string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
+            AniListService.GetClient();
+        
+        LoadPage.ContentTemplate = new DataTemplate(typeof(Library));
     }
     
     private void ShowErrorToast(string message)

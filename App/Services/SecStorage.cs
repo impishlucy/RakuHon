@@ -3,7 +3,7 @@ namespace RakuHon;
 /// <summary>
 /// Provides centralized access to securely stored credentials and authentication tokens used by the application.
 /// </summary>
-public static class SecureStorageService
+public static class SecStorage
 {
     private const string AuthTokenKey = "auth_token";
     private const string AniListTokenKey = "anilist_token";
@@ -107,7 +107,7 @@ public static class SecureStorageService
     {
         public static string GetAniListToken()
         {
-            var token = SecureStorage.GetAsync(AniListTokenKey).GetAwaiter().GetResult();
+            var token = SecureStorage.GetAsync(AniListTokenKey).Result;
             
             if (token == null) return "";
             
@@ -116,7 +116,21 @@ public static class SecureStorageService
         
         public static void SetAniListToken(string token)
         {
-            SecureStorage.SetAsync(AniListTokenKey, token).GetAwaiter().GetResult();
+            SecureStorage.SetAsync(AniListTokenKey, token);
+        }
+        
+        public static string GetPassword()
+        {
+            var pw = SecureStorage.GetAsync(ApiUserPassword).Result;
+            
+            if (pw == null) return "";
+
+            return pw;
+        }
+        
+        public static void SetPassword(string password)
+        {
+            SecureStorage.SetAsync(ApiUserPassword, password);
         }
     }
 }

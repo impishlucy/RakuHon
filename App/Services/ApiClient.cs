@@ -26,24 +26,40 @@ public static class ApiClient
             _http = new HttpClient
             {
                 BaseAddress = new Uri(url.TrimEnd('/') + "/"),
-                Timeout = TimeSpan.FromSeconds(30)
+                Timeout = TimeSpan.FromSeconds(10)
             };
         }
 
-        var token = SecureStorageService.GetAuthTokenAsync().GetAwaiter().GetResult();
+        var token = SecStorage.GetAuthTokenAsync().Result;
         IsAuthenticated = !string.IsNullOrEmpty(token);
     }
     
     // Auth endpoints
+    
+    /// <summary>Checks if the server allows registration</summary>
+    /// <return><c>true</c> if registration is allowed; otherwise, <c>false</c>.</return>
+    public static async Task<int> RegistrationAllowedAsync()
+    {
+        var result = await SendAsync<int>(
+            HttpMethod.Get, "auth/check", null, false);
+
+        if (result.Error is not null)
+        {
+            return -1;
+        }
+
+        return result.Value;
+    }
 
     /// <summary>Registers a new user account and saves the authenticated session when registration succeeds.</summary>
     /// <param name="username">The user name to register.</param>
     /// <param name="password">The password for the new account.</param>
+    /// <param name="inviteCode">The optional invite code for the new account.</param>
     /// <return><c>true</c> if registration succeeds and the session is saved; otherwise, <c>false</c>.</return>
-    public static async Task<bool> RegisterAsync(string username, string password)
+    public static async Task<bool> RegisterAsync(string username, string password, string inviteCode = "")
     {
         var result = await SendAsync<LoginResponse>(
-            HttpMethod.Post, "auth/register", new RegisterRequest(username, password), auth: false);
+            HttpMethod.Post, "auth/register", new RegisterRequest(username, password, inviteCode), auth: false);
 
         if (result.Error is not null)
         {
@@ -58,7 +74,6 @@ public static class ApiClient
         }
 
         await SaveSessionAsync(username, password, result.Value.AccessToken);
-
         return true;
     }
 
@@ -105,14 +120,10 @@ public static class ApiClient
     
     /// <summary>Updates the current user account on the server.</summary>
     /// <return><c>true</c> if the account is updated successfully; otherwise, <c>false</c>.</return>
-    public static async Task<bool> UpdateAccountAsync()
+    public static async Task<bool> UpdatePasswordAsync(string password)
     {
-        var db = await Database.GetConnectionAsync();
-        
-        var user = await db.Table<User>().FirstOrDefaultAsync();
-        
         var result = await SendAsync<bool>(
-            HttpMethod.Patch, "account/update", user);
+            HttpMethod.Patch, "account/update", password);
 
         if (result.Error is not null)
         {
@@ -128,11 +139,11 @@ public static class ApiClient
     public static async Task<ApiResult<LoginResponse>> TryAutoLoginAsync()
     {
         var user = SettingsService.UserName;
-        var pass = await SecureStorageService.GetUserPasswordAsync();
+        var pass = await SecStorage.GetUserPasswordAsync();
         
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
         {
-            await SecureStorageService.ClearAuthTokenAsync();
+            await SecStorage.ClearAuthTokenAsync();
             IsAuthenticated = false;
             Globals.RaiseError("No saved credentials.");
             return new ApiResult<LoginResponse>(null, new ApiError("No saved credentials."));
@@ -163,8 +174,8 @@ public static class ApiClient
     private static async Task SaveSessionAsync(string username, string password, string token)
     {
         SettingsService.UserName = username;
-        await SecureStorageService.SetUserPasswordAsync(password);
-        await SecureStorageService.SetAuthTokenAsync(token);
+        await SecStorage.SetUserPasswordAsync(password);
+        await SecStorage.SetAuthTokenAsync(token);
         IsAuthenticated = true;
     }
 
@@ -173,17 +184,17 @@ public static class ApiClient
     /// <summary>Retrieves the authenticated user's manga library from the configured server.</summary>
     /// <return>A task that represents the asynchronous operation. The result contains the manga list when successful, or an API error when the request fails.</return>
     public static Task<ApiResult<List<Manga>>> GetLibraryAsync()
-        => SendAsync<List<Manga>>(HttpMethod.Get, "library", null, auth: true);
+        => SendAsync<List<Manga>>(HttpMethod.Get, "library", null);
 
     /// <summary>Retrieves the authenticated user's library entries, including reading progress and status information.</summary>
     /// <return>A task that resolves to an API result containing the library entries, or an error if the request fails.</return>
     public static Task<ApiResult<List<LibraryEntry>>> GetLibraryEntriesAsync()
-        => SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null, auth: true);
+        => SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null);
 
     /// <summary>Requests a server-side rescan of the authenticated user's library.</summary>
     /// <return>The API result containing <c>true</c> if the rescan request succeeds; otherwise, an error describing the failure.</return>
     public static Task<ApiResult<bool>> RescanLibrary()
-        => SendAsync<bool>(HttpMethod.Patch, "library/rescan", null, auth: true);
+        => SendAsync<bool>(HttpMethod.Patch, "library/rescan", null);
     
     // Manga endpoints
 
@@ -203,14 +214,14 @@ public static class ApiClient
     {
         var request = new LibraryEntryRequest(currentChapter, currentPage, status, score);
         return SendAsync<MessageResponse>(
-            HttpMethod.Patch, $"manga/progress/{mangaId}", request, auth: true);
+            HttpMethod.Patch, $"manga/progress/{mangaId}", request);
     }
 
     /// <summary>Asynchronously retrieves the manga associated with the specified identifier.</summary>
     /// <param name="id">The identifier of the manga to retrieve.</param>
     /// <returns>A task that represents the asynchronous operation. The task result contains the requested manga.</returns>
     public static Task<ApiResult<Manga>> GetMangaAsync(int id)
-        => SendAsync<Manga>(HttpMethod.Get, $"manga/{id}", null, auth: true);
+        => SendAsync<Manga>(HttpMethod.Get, $"manga/{id}", null);
 
     /// <summary>Downloads the specified manga chapter from the configured server to the local cache.</summary>
     /// <param name="mangaId">The identifier of the manga containing the chapter.</param>
@@ -299,7 +310,7 @@ public static class ApiClient
     /// <returns>A task that represents the asynchronous operation.</returns>
     private static async Task ApplyAuthAsync(HttpRequestMessage request)
     {
-        var token = await SecureStorageService.GetAuthTokenAsync();
+        var token = await SecStorage.GetAuthTokenAsync();
         if (!string.IsNullOrEmpty(token))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
@@ -366,7 +377,7 @@ public static class ApiClient
                     {
                         if (auth)
                         {
-                            await SecureStorageService.ClearAuthTokenAsync();
+                            await SecStorage.ClearAuthTokenAsync();
                             IsAuthenticated = false;
                         }
                         return new ApiResult<T>(default, new ApiError("Invalid credentials or session expired."));
@@ -391,10 +402,27 @@ public static class ApiClient
     // Synchronus Operations for UI 
     public static class UI
     {
-        public static ApiResult<LoginResponse> AutoLogin()
+        public static bool AutoLogin()
         {
-            return TryAutoLoginAsync().GetAwaiter().GetResult();
+            var result = TryAutoLoginAsync().Result;
+            
+            if (result.Error != null) return false;
+
+            return true;
         }
+
+        public static bool LoginManually(string username, string password)
+        {
+            var result = LoginAsync(username, password).Result;
+            
+            if (result.Error != null) return false;
+
+            return true;
+        }
+        
+        public static int RegistrationAllowed => RegistrationAllowedAsync().Result;
+        
+        public static bool Register(string username, string password, string inviteCode = "") => RegisterAsync(username, password, inviteCode).Result;
         
         public static string TestApi(string url)
         {
@@ -405,7 +433,7 @@ public static class ApiClient
                 http = new HttpClient
                 {
                     BaseAddress = new Uri(url.TrimEnd('/') + "/"),
-                    Timeout = TimeSpan.FromSeconds(30)
+                    Timeout = TimeSpan.FromSeconds(3)
                 };
             }
             else
@@ -413,7 +441,7 @@ public static class ApiClient
                 return "Server URL cannot be empty.";
             }
             
-            var result = http.GetAsync("health").GetAwaiter().GetResult();
+            var result = http.GetAsync("health").Result;
             
             if (!result.IsSuccessStatusCode)
             {
