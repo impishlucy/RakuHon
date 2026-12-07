@@ -148,7 +148,7 @@
 <li>RakuHon does not provide, host, scrape or download licensed works. It ships without content.</li>
 <li>What you put in your library is <u>not</u> the responsibility of the project maintainer's.</li>
 <li>The project is <u>not</u> affiliated with any forks, im <u>not</u> responsible for their changes.</li>
-<li><b>No Slop</b>™ This project and is made & maintained by manually typing, it was <b>NOT</b> slopcoded by AI.</li>
+<li><b>No Slop</b>™ This project is made & maintained by manually typing, it was <b>NOT</b> slopcoded by AI.</li>
 <li>The license is <u>non-commercial</u>. See <a href="#license-and-attribution">License and attribution</a>.</li>
 </ul>
 
