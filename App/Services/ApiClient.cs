@@ -5,6 +5,9 @@ using System.Text.Json;
 
 namespace RakuHon;
 
+// TODO: Compare with the server's API endpoints and update outdated calls.
+// TODO: Implement new endpoints.
+
 public static class ApiClient
 {
     // ASP.NET Core writes camelCase. Web = camelCase + case-insensitive.
