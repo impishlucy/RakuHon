@@ -1,3 +1,6 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
 namespace RakuHon;
 
 /// <summary>
@@ -81,6 +84,7 @@ public static class Storage
         
         return File.Exists(file.FilePath);
     }
+    
 
     /// <summary>
     /// Downloads the specified manga chapter if it is not already available locally, stores it in the chapter cache, and records its file path in the database.
@@ -127,6 +131,62 @@ public static class Storage
         }
         
         return finalPath;
+    }
+    
+    /// <summary>
+    /// Downloads the specified manga chapter if it is not already available locally, stores it in the chapter cache, and records its file path in the database.
+    /// </summary>
+    /// <param name="mangaId">The unique identifier of the manga.</param>
+    /// <param name="chapter">The chapter number to download.</param>
+    /// <return>The local file path of the downloaded or existing chapter file, or null if the download fails.</return>
+    public static async Task<ImageSource?> TryGetMangaPreview(int mangaId, string downloadUrl)
+    {
+        string path = GetMangaPreviewPath();
+        string imagePath = path + mangaId + ".jpg";
+
+        // Try get cached image.
+        if (File.Exists(imagePath))
+        {
+            ImageSource image = ImageSource.FromFile(imagePath);
+            
+            if (image is null || image.IsEmpty) return null;
+            
+            return image;
+        }
+        
+        // Download actual image from Anilist.
+        try
+        {
+            HttpClient _http = new HttpClient
+            {
+                BaseAddress = new Uri(downloadUrl),
+                Timeout = TimeSpan.FromSeconds(5)
+            };
+            
+            var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
+            var result = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            
+            result.EnsureSuccessStatusCode();
+
+            // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
+            var raw = await result.Content.ReadAsByteArrayAsync();
+            
+            // Save image to storage
+            
+            await File.WriteAllBytesAsync(imagePath, raw);
+            
+            // Everything is as expected, return the parsed result.
+            ImageSource image = ImageSource.FromFile(imagePath);
+        
+            if (image is null || image.IsEmpty) return null;
+        
+            return image;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AniList API error: " + ex.Message);
+            return null;
+        }
     }
 
     /// <summary>

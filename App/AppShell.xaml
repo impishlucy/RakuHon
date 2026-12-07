@@ -15,7 +15,48 @@
         Route="Main" 
         ContentTemplate="{DataTemplate local:AppPage}"/>
     
-    <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:Library}" />
-    <ShellContent Route="stylesetup" ContentTemplate="{DataTemplate local:SetupStyle}" />
+    <!-- Setup wizard pages (hidden from flyout) -->
+    <ShellContent Route="SetupAccount" 
+                  ContentTemplate="{DataTemplate local:SetupAccount}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="SetupAniList" 
+                  ContentTemplate="{DataTemplate local:SetupAniList}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="SetupServer" 
+                  ContentTemplate="{DataTemplate local:SetupServer}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="SetupStyle" 
+                  ContentTemplate="{DataTemplate local:SetupStyle}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="SetupUI" 
+                  ContentTemplate="{DataTemplate local:SetupUI}" 
+                  IsVisible="False" />
+
+    <!-- Main library (hidden from flyout, navigated to after setup) -->
+    <ShellContent Route="Library" 
+                  ContentTemplate="{DataTemplate local:Library}" 
+                  IsVisible="False" />
+
+    <!-- Manga details and settings (hidden from flyout) -->
+    <ShellContent Route="MangaDetails" 
+                  ContentTemplate="{DataTemplate local:MangaDetails}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="Settings" 
+                  ContentTemplate="{DataTemplate local:Settings}" 
+                  IsVisible="False" />
+
+    <!-- Reader pages (hidden from flyout) -->
+    <ShellContent Route="ModernReader" 
+                  ContentTemplate="{DataTemplate local:ModernReader}" 
+                  IsVisible="False" />
+    
+    <ShellContent Route="LightReader" 
+                  ContentTemplate="{DataTemplate local:LightReader}" 
+                  IsVisible="False" />
 
 </Shell>

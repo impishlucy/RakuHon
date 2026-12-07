@@ -238,7 +238,7 @@ public static class AniListService
 
             while (true)
             {
-                if (Connectivity.NetworkAccess != NetworkAccess.Internet)
+                if (Connectivity.NetworkAccess is not NetworkAccess.Internet)
                 {
                     // Remove non-background calls from queue, then exit and back off 5 minutes.
                     _queue.RemoveAll(w => w.Priority == Priorities.Interactive);
@@ -334,13 +334,13 @@ public static class AniListService
         }
 
         var token = await SecStorage.GetAniListTokenAsync();
-        if (token == null)
+        if (string.IsNullOrEmpty(token))
         {
             Globals.RaiseError("Not authenticated with AniList.");
             return null;
         }
 
-        if (Connectivity.NetworkAccess != NetworkAccess.Internet)
+        if (Connectivity.NetworkAccess is not NetworkAccess.Internet)
         {
             Globals.RaiseError("Internet connection unavailable.");
             return null;

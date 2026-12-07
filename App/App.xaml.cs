@@ -11,8 +11,10 @@ public partial class App
     private void InitializeAsync()
     {
         // Apply theme
+        Log.Info("[App] Start");
         var theme = SettingsService.Theme;
         UserAppTheme = theme;
+        Log.Info("[App] Theme: " + theme);
     }
     
     protected override Window CreateWindow(IActivationState? activationState)

@@ -20,7 +20,7 @@
                 <Label x:Key="InfoSmall" Text="Allows swiping back for modern phones"/>
                 <Switch x:Name="SwipeBack" Toggled="AllowSwipeBack"/>
             </HorizontalStackLayout>
-            <Button Clicked="Confirm"/>
+            <Button x:Name="ConfirmButton" Clicked="Confirm"/>
         </VerticalStackLayout>
     </Grid>
 

@@ -256,20 +256,7 @@ public static class Endpoints
                 request.Score
             );
 
-            return Results.Ok(new ApiResult<MessageResponse>(new MessageResponse("Progress updated")));
-        });
-
-        manga.MapGet("/{id:int}", async (HttpContext context, int id) =>
-        {
-            var userId = await AuthMiddleware.GetUserId(context);
-            if (userId == null)
-                return Results.Unauthorized();
-            
-            var mangaResult = await Database.GetMangaByIdAsync(id);
-            if (mangaResult == null)
-                return Results.NotFound();
-
-            return Results.Ok(new ApiResult<Manga>(mangaResult));
+            return Results.Ok();
         });
 
         manga.MapGet("/{id:int}/file/{chapter:int}", async (HttpContext context, int id, int chapter) =>

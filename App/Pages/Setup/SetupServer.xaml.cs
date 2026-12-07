@@ -12,18 +12,27 @@ public partial class SetupServer
     public SetupServer()
     {
         InitializeComponent();
-
+        
+        Loaded += OnLoaded;
+    }
+    
+    void OnLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnLoaded;
+        
         if (SettingsService.ServerUrl != "")
         {
             ServerUrl.Text = SettingsService.ServerUrl;
         }
     }
 
-    private void SaveAndTestServerURL(object? sender, EventArgs e)
+    private async void SaveAndTestServerURL(object? sender, EventArgs e)
     {
+        TestURLButton.IsEnabled = false;
         if (string.IsNullOrEmpty(ServerUrl.Text))
         {
             Globals.RaiseError("Server URL cannot be empty.");
+            TestURLButton.IsEnabled = true;
             return;
         }
         
@@ -32,35 +41,49 @@ public partial class SetupServer
         if (!UrlRegex.IsMatch(ServerUrl.Text))
         {
             Globals.RaiseError("Server URL must start with http (ip) or https (domain).");
+            TestURLButton.IsEnabled = true;
+            return;
         }
         
         if (Globals.IsHttps(ServerUrl.Text))
         {
-            if (Connectivity.NetworkAccess != NetworkAccess.Internet)
+            if (Connectivity.NetworkAccess is not NetworkAccess.Internet)
             {
                 Globals.RaiseError("Offline. Connect to the internet and retry.");
+                TestURLButton.IsEnabled = true;
                 return;
             }
         }
         else
         {
-            if (Connectivity.NetworkAccess != NetworkAccess.Local || Connectivity.NetworkAccess != NetworkAccess.Internet)
+            if (Connectivity.NetworkAccess is NetworkAccess.None or NetworkAccess.Unknown)
             {
                 Globals.RaiseError("Offline. Connect to the server's network and retry.");
+                TestURLButton.IsEnabled = true;
                 return;
             }
         }
-        
-        var result = ApiClient.UI.TestApi(ServerUrl.Text);
-        
-        if (result != "OK")
+
+        try
         {
-            Globals.RaiseError(result);
+            var result = await ApiClient.TestApi(ServerUrl.Text);
+        
+            if (result != "OK")
+            {
+                Globals.RaiseError(result);
+                TestURLButton.IsEnabled = true;
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[SetupServer] TestURL " + ex.Message);
+            TestURLButton.IsEnabled = true;
             return;
         }
         
         SettingsService.ServerUrl = ServerUrl.Text;
-        Navigation.PushAsync(new SetupAccount());
+        Globals.PushPage(typeof(SetupAccount));
     }
 
     private void ManualSaveAndTestServerURL(object? sender, EventArgs e)

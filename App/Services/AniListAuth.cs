@@ -16,15 +16,15 @@ public static class AniListAuth
     /// <return>
     /// A task that resolves to the AniList access token if authentication succeeds; otherwise, <c>null</c> if authentication is canceled or no token is returned.
     /// </return>
-    public static bool NewLogin()
+    public static async Task<bool> NewLogin()
     {
         try
         {
             var authUrl = $"{AniListAuthUrl}?client_id={Secret.AniListClientId}&redirect_uri={Uri.EscapeDataString(RedirectUri)}&response_type=token";
             
-            var result =  WebAuthenticator.AuthenticateAsync(
+            var result =  await WebAuthenticator.AuthenticateAsync(
                 new Uri(authUrl),
-                new Uri(RedirectUri)).Result;
+                new Uri(RedirectUri));
 
             if (string.IsNullOrEmpty(result.AccessToken))
             {
@@ -34,7 +34,7 @@ public static class AniListAuth
 
             var client = new AniClient();
             
-            var success = client.TryAuthenticateAsync(result.AccessToken).Result;
+            var success = await client.TryAuthenticateAsync(result.AccessToken);
             
             if (!success)
             {
@@ -42,7 +42,7 @@ public static class AniListAuth
                 return false;
             }
             
-            SecStorage.UI.SetAniListToken(result.AccessToken);
+            await SecStorage.SetAniListTokenAsync(result.AccessToken);
             return true;
         }
         catch (TaskCanceledException)

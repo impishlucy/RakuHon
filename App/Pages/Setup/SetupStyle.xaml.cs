@@ -10,12 +10,30 @@ public partial class SetupStyle
     private void LightButtonClicked(object? sender, EventArgs e)
     {
         SettingsService.Theme = AppTheme.Light;
-        Navigation.PushAsync(new SetupUI());
+        GoToUISetup();
     }
     
     private void DarkButtonClicked(object? sender, EventArgs e)
     {
         SettingsService.Theme = AppTheme.Dark;
-        Navigation.PushAsync(new SetupUI());
+        GoToUISetup();
+    }
+
+    private async void GoToUISetup()
+    {
+        try
+        {
+            Log.Info("[SetupStyle] GoToUISetup start");
+            DarkButton.IsEnabled = false;
+            LightButton.IsEnabled = false;
+            Globals.PushPage(typeof(SetupUI));
+            Log.Info("[SetupStyle] GoToUISetup should've send user to SetupUI Page.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[SetupStyle] LightButtonClicked: " + ex.Message);
+            DarkButton.IsEnabled = false;
+            LightButton.IsEnabled = false;
+        }
     }
 }

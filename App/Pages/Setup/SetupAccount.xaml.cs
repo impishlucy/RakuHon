@@ -11,34 +11,53 @@ public partial class SetupAccount
     public SetupAccount()
     {
         InitializeComponent();
-
-        if (SettingsService.UserName != "")
+        
+        Loaded += OnLoaded;
+    }
+    
+    void OnLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnLoaded;
+        Task.Run(Boot);
+    }
+    
+    async Task Boot()
+    {
+        try
         {
-            Username.Text = SettingsService.UserName;
-            Password.Text = SecStorage.UI.GetPassword();
-            AuthButton.IsEnabled = true;
+            if (SettingsService.UserName != "")
+            {
+                Username.Text = SettingsService.UserName;
+                Password.Text = await SecStorage.GetUserPasswordAsync();
+                AuthButton.IsEnabled = true;
+                AuthButton.Text = "Login";
+            }
+
+            int isRegistration = await ApiClient.RegistrationAllowedAsync();
+        
+            if (isRegistration == 1) // New User
+            {
+                InviteInfo.IsVisible = true;
+                InviteCode.IsVisible = true;
+                InviteCode.IsEnabled = true;
+                Password.ReturnType = ReturnType.Next;
+                AuthButton.Text = "Login";
+            }else if (isRegistration == 0) // First User
+            {
+                AuthButton.Text = "Register";
+            }
+        
+            // Only login allowed.
             AuthButton.Text = "Login";
         }
-
-        int isRegistration = ApiClient.UI.RegistrationAllowed;
-        
-        if (isRegistration == 1) // New User
+        catch (Exception ex)
         {
-            InviteInfo.IsVisible = true;
-            InviteCode.IsVisible = true;
-            InviteCode.IsEnabled = true;
-            Password.ReturnType = ReturnType.Next;
-            AuthButton.Text = "Login";
-        }else if (isRegistration == 0) // First User
-        {
-            AuthButton.Text = "Register";
+            Log.Error($"[SetupAccount] Boot: {ex}");
         }
-        
-        // Only login allowed.
-        AuthButton.Text = "Login";
+
     }
 
-    private void TryAuthenticate(object? sender, EventArgs e)
+    private async void TryAuthenticate(object? sender, EventArgs e)
     {
         if (Password.Text.Length < 8 
             || Username.Text.Length < 3 
@@ -49,57 +68,67 @@ public partial class SetupAccount
         Password.IsEnabled = false;
         bool inviteState = InviteCode.IsVisible;
         InviteCode.IsEnabled = false;
-        if (CheckPassword(Password.Text))
+
+        try
         {
-            if (Username.Text.Length < 3 || Username.Text.Length > 16)
+            if (CheckPassword(Password.Text))
             {
-                Globals.RaiseError("Username must be 3-16 characters long.");
-                goto Final;
-            }
-            if (InviteCode.IsVisible || InviteCode.Text.Length != 0 && InviteCode.Text.Length != 8)
-            {
-                Globals.RaiseError("Wrong invite code format.");
-                goto Final;
-            }
-            
-            bool result;
-            if (AuthButton.Text == "Register")
-            {
-                
-                if (InviteCode.Text.Length == 0)
+                if (Username.Text.Length < 3 || Username.Text.Length > 16)
                 {
-                    result = ApiClient.UI.Register(Username.Text, Password.Text);
+                    Globals.RaiseError("Username must be 3-16 characters long.");
+                    goto Final;
+                }
+                if (InviteCode.IsVisible || InviteCode.Text.Length != 0 && InviteCode.Text.Length != 8)
+                {
+                    Globals.RaiseError("Wrong invite code format.");
+                    goto Final;
+                }
+            
+                if (AuthButton.Text == "Register")
+                {
+                    bool result;
+                    if (InviteCode.Text.Length == 0)
+                    {
+                        result = await ApiClient.RegisterAsync(Username.Text, Password.Text);
+                    }
+                    else
+                    {
+                        result = await ApiClient.RegisterAsync(Username.Text, Password.Text, InviteCode.Text);
+                    }
+                
+                    if (result)
+                    {
+                        var aniListToken = await SecStorage.GetAniListTokenAsync();
+                        if (string.IsNullOrEmpty(aniListToken))
+                            Globals.SetPage(typeof(Library));
+                        
+                        Globals.PushPage(typeof(SetupAniList));
+                    }
                 }
                 else
                 {
-                    result = ApiClient.UI.Register(Username.Text, Password.Text, InviteCode.Text);
-                }
+                    var result = await ApiClient.LoginAsync(Username.Text, Password.Text);
                 
-                if (result)
-                {
-                    if (string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
-                        Shell.Current.GoToAsync("//mainmenu");
-                        
-                    Navigation.PushAsync(new SetupAniList());
+                    if (result.Value != null)
+                    {
+                        var aniListToken = await SecStorage.GetAniListTokenAsync();
+                        if (!string.IsNullOrEmpty(aniListToken))
+                            Globals.SetPage(typeof(Library));
+                    
+                        Globals.PushPage(typeof(SetupAniList));
+                    }
                 }
             }
             else
             {
-                result = ApiClient.UI.LoginManually(Username.Text, Password.Text);
-                
-                if (result)
-                {
-                    if (!string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
-                        Shell.Current.GoToAsync("//mainmenu");
-                    
-                    Navigation.PushAsync(new SetupAniList());
-                }
+                Globals.RaiseError("Invalid password.");
             }
         }
-        else
+        catch (Exception ex)
         {
-            Globals.RaiseError("Invalid password.");
+            Log.Error("[SetupAccount] Authenticate " + ex.Message);
         }
+
         Final:
         AuthButton.IsEnabled = true;
         Username.IsEnabled = true;

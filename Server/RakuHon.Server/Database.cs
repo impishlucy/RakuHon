@@ -233,8 +233,7 @@ public static class Database
     /// <summary>
     /// Asynchronously deletes a invite code record in the database.
     /// </summary>
-    /// <param name="inviteCode">The invite code to delete.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <returns>A task representing the asynchronous operation and a List of inviteCodes.</returns>
     public static async Task<List<RegisterCode>> GetAllInvitesAsync()
     {
         if (Globals.IsDebug)
@@ -385,12 +384,12 @@ public static class Database
             {
                 Id = reader.GetInt32(0),
                 Title = reader.GetString(1),
-                Author = reader.IsDBNull(2) ? null : reader.GetString(2),
-                TotalChapters = reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                CoverImageUrl = reader.IsDBNull(4) ? null : reader.GetString(4),
-                Description = reader.IsDBNull(5) ? null : reader.GetString(5),
+                Author = reader.GetString(2),
+                TotalChapters = reader.GetInt32(3),
+                CoverImageUrl = reader.GetString(4),
+                Description = reader.GetString(5),
                 Status = Enum.Parse<AniObject.MediaStatus>(reader.GetString(6)),
-                StoragePath = reader.IsDBNull(7) ? null : reader.GetString(7),
+                StoragePath = reader.GetString(7),
                 LastUpdated = reader.GetDateTime(8)
             };
         }
@@ -443,12 +442,12 @@ public static class Database
             {
                 Id = reader.GetInt32(0),
                 Title = reader.GetString(1),
-                Author = reader.IsDBNull(2) ? null : reader.GetString(2),
-                TotalChapters = reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                CoverImageUrl = reader.IsDBNull(4) ? null : reader.GetString(4),
-                Description = reader.IsDBNull(5) ? null : reader.GetString(5),
+                Author = reader.GetString(2),
+                TotalChapters = reader.GetInt32(3),
+                CoverImageUrl = reader.GetString(4),
+                Description = reader.GetString(5),
                 Status = Enum.Parse<AniObject.MediaStatus>(reader.GetString(6)),
-                StoragePath = reader.IsDBNull(7) ? null : reader.GetString(7),
+                StoragePath = reader.GetString(7),
                 LastUpdated = reader.GetDateTime(8)
             });
             

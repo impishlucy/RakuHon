@@ -1,6 +1,7 @@
-﻿namespace RakuHon;
+﻿
+using System.Diagnostics;
 
-// TODO: GO Trough all broken xaml.cs files and replace all .UI code with async/await inside a Task.Run
+namespace RakuHon;
 
 public partial class AppShell
 {
@@ -11,6 +12,21 @@ public partial class AppShell
     {
         InitializeComponent();
 
+        Globals.currentAppShell = this;
+        
+        // Set up Routing.
+        Routing.RegisterRoute(nameof(SetupAccount), typeof(SetupAccount));
+        Routing.RegisterRoute(nameof(SetupAniList), typeof(SetupAniList));
+        Routing.RegisterRoute(nameof(SetupServer), typeof(SetupServer));
+        Routing.RegisterRoute(nameof(SetupStyle), typeof(SetupStyle));
+        Routing.RegisterRoute(nameof(SetupUI), typeof(SetupUI));
+        Routing.RegisterRoute(nameof(Library), typeof(Library));
+        Routing.RegisterRoute(nameof(MangaDetails), typeof(MangaDetails));
+        Routing.RegisterRoute(nameof(Settings), typeof(Settings));
+        Routing.RegisterRoute(nameof(ModernReader), typeof(ModernReader));
+        Routing.RegisterRoute(nameof(LightReader), typeof(LightReader));
+        
+        // Listen to Events.
         Globals.Error += ShowErrorToast;
         Loaded += OnLoaded;
     }
@@ -21,51 +37,68 @@ public partial class AppShell
         Task.Run(Boot);
     }
 
-    void Boot()
+    async Task Boot()
     {
-        if (string.IsNullOrEmpty(SettingsService.UserName))
+        try
         {
-            if (string.IsNullOrEmpty(Database.UI.Username()))
+            Log.Info("[Boot] App start");
+
+            if (string.IsNullOrEmpty(SettingsService.UserName))
             {
-                // Either new user or severely broken data
-                Globals.LogoutUser();
-                SetPage(typeof(SetupStyle));
+                Log.Info("[Boot] opening db");
+                var db = await Database.GetConnectionAsync();
+                var dbUser = await db.Table<User>().FirstOrDefaultAsync();
+                Log.Info($"[Boot] dbUser = {(dbUser is null ? "null" : dbUser.Username)}");
+
+                if (dbUser is null || string.IsNullOrEmpty(dbUser.Username))
+                {
+                    Log.Info("[Boot] no user -> logout + setup");
+                    Globals.LogoutUser();
+                    Globals.SetPage(typeof(SetupStyle));
+                    return;
+                }
+
+                SettingsService.UserName = dbUser.Username;
+            }
+
+            if (SettingsService.Theme == AppTheme.Unspecified)
+            {
+                Log.Info("[Boot] theme unspecified -> setup");
+                Globals.SetPage(typeof(SetupStyle));
                 return;
             }
-            // Repair Bugged App State
-            SettingsService.UserName = Database.UI.Username();
-        }
 
-        if (SettingsService.Theme == AppTheme.Unspecified)
+            if (string.IsNullOrWhiteSpace(SettingsService.ServerUrl))
+            {
+                Log.Info("[Boot] no server url -> setup");
+                Globals.SetPage(typeof(SetupStyle));
+                return;
+            }
+
+            Log.Info("[Boot] testing api");
+            var api = await ApiClient.TestApi(SettingsService.ServerUrl);
+            Log.Info($"[Boot] api = {api}");
+
+            if (api != "OK")
+            {
+                Globals.SetPage(typeof(Library));
+                return;
+            }
+
+            await ApiClient.TryAutoLoginAsync();
+
+            var anilistToken = await SecStorage.GetAniListTokenAsync();
+            if (!string.IsNullOrEmpty(anilistToken))
+                await AniListService.GetClientAsync();
+
+            Globals.SetPage(typeof(Library));
+        }
+        catch (Exception ex)
         {
-            SetPage(typeof(SetupStyle));
-            return;
+            Log.Error($"[Boot] FAILED: {ex}");
+            Application.Current?.Quit();
         }
-
-        var api = ApiClient.UI.TestApi(SettingsService.ServerUrl);
-
-        if (api != "OK")
-        {
-            // Offline but we have userdata, so start in Offlinemode
-            SetPage(typeof(Library));
-            return;
-        }
-
-        // Logged in and authenticated, show library page
-        ApiClient.UI.AutoLogin();
-
-        if (!string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
-            AniListService.GetClientAsync();
-
-        SetPage(typeof(Library));
     }
-
-    // Shell caches the realized page. Null it or the new template is ignored.
-    void SetPage(Type pageType) => MainThread.BeginInvokeOnMainThread(() =>
-    {
-        LoadPage.Content = null;
-        LoadPage.ContentTemplate = new DataTemplate(pageType);
-    });
 
     private void ShowErrorToast(string message)
     {

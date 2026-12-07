@@ -37,20 +37,20 @@ public class Manga
     public string Title { get; set; } = string.Empty;
 
     [MaxLength(500)]
-    public string? Author { get; set; }
+    public string Author { get; set; } = string.Empty;
 
-    public int? TotalChapters { get; set; }
+    public int TotalChapters { get; set; }
 
     [MaxLength(1000)]
-    public string? CoverImageUrl { get; set; }
+    public string CoverImageUrl { get; set; } = string.Empty;
 
     [MaxLength(5000)]
-    public string? Description { get; set; }
+    public string Description { get; set; } = string.Empty;
 
     public AniObject.MediaStatus Status { get; set; }
 
     [MaxLength(500)]
-    public string? StoragePath { get; set; }
+    public string StoragePath { get; set; } = string.Empty;
 
     public DateTime LastUpdated { get; set; }
     
@@ -74,7 +74,7 @@ public class LibraryEntry
     public int CurrentChapter { get; set; }
     public int CurrentPage { get; set; }
 
-    public int? Score { get; set; }
+    public int Score { get; set; }
 
     public AniObject.MediaEntryStatus Status { get; set; }
 

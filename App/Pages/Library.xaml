@@ -15,17 +15,23 @@
                    Text="RakuHon"
                    Style="{StaticResource PageTitle}"
                    VerticalOptions="Center"/>
+            <Button Text="↺"
+                    x:Name="RefreshButton"
+                    Style="{StaticResource SettingsButton}"
+                    Clicked="OnRefreshClicked"
+                    SemanticProperties.Description="Refresh List"/>
         </Grid>
+        
+        <Label x:Name="PrepareLabel"
+               Text="Preparing your library…"
+               Style="{StaticResource MutedLabel}"
+               HorizontalTextAlignment="Center"/>
 
         <VerticalStackLayout Grid.Row="1"
                              VerticalOptions="Center"
                              HorizontalOptions="Center"
                              Spacing="20">
-            <ActivityIndicator IsRunning="True" WidthRequest="48" HeightRequest="48"/>
-            <Label Text="Preparing your library…"
-                   Style="{StaticResource MutedLabel}"
-                   HorizontalTextAlignment="Center"/>
-            <Button Text="Reset Data" Clicked="Button_OnClicked"/>
+            <Grid x:Name="MangaGrid" ColumnDefinitions="Auto" />
         </VerticalStackLayout>
     </Grid>
 

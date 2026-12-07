@@ -35,15 +35,24 @@ public class AppPage : ContentPage
             return;
 
         _wrapping = true;
+        try
+        {
+            if (_content is not null && _safe.Children.Contains(_content))
+                _safe.Children.Remove(_content);
 
-        if (_content is not null)
-            _safe.Children.Remove(_content);
+            // Install the wrapper FIRST. Changing Content detaches the previous
+            // Content and nulls its Parent — doing that AFTER parenting the view
+            // to _safe tears the view straight back out of the tree.
+            if (!ReferenceEquals(Content, _root))
+                Content = _root;
 
-        _content = view;
-        _safe.Children.Insert(0, view);
-        Content = _root;
-
-        _wrapping = false;
+            _content = view;
+            _safe.Children.Insert(0, view);
+        }
+        finally
+        {
+            _wrapping = false;
+        }
     }
 
     protected override void OnAppearing()
@@ -95,10 +104,7 @@ public class AppPage : ContentPage
 
     async Task GoBackAsync()
     {
-        if (Navigation.ModalStack.Count > 0)
-            await Navigation.PopModalAsync();
-        else if (Navigation.NavigationStack.Count > 1)
-            await Navigation.PopAsync();
+        Globals.ChangePage(null, false, true);
     }
 
     /// Adds the floating back button as an overlay on top of the content.

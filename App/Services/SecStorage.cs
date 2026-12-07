@@ -15,9 +15,10 @@ public static class SecStorage
     /// <return>
     /// A task that completes with the stored user password, or <c>null</c> if no password is stored.
     /// </return>
-    public static async Task<string?> GetUserPasswordAsync()
+    public static async Task<string> GetUserPasswordAsync()
     {
-        return await SecureStorage.GetAsync(ApiUserPassword);
+        var pw = await SecureStorage.GetAsync(ApiUserPassword);
+        return pw ?? "";
     }
 
     /// <summary>
@@ -38,9 +39,10 @@ public static class SecStorage
     /// <return>
     /// A task that returns the authentication token if one is stored; otherwise, null.
     /// </return>
-    public static async Task<string?> GetAuthTokenAsync()
+    public static async Task<string> GetAuthTokenAsync()
     {
-        return await SecureStorage.GetAsync(AuthTokenKey);
+        var token = await SecureStorage.GetAsync(AuthTokenKey);
+        return token ?? "";
     }
 
     /// <summary>
@@ -72,9 +74,10 @@ public static class SecStorage
     /// <return>
     /// A task that completes with the stored AniList token, or <c>null</c> if no token is stored.
     /// </return>
-    public static async Task<string?> GetAniListTokenAsync()
+    public static async Task<string> GetAniListTokenAsync()
     {
-        return await SecureStorage.GetAsync(AniListTokenKey);
+        var token = await SecureStorage.GetAsync(AniListTokenKey);
+        return token ?? "";
     }
 
     /// <summary>

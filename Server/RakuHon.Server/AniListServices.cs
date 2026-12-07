@@ -188,7 +188,7 @@ public static class AniListService
                 Id = media.Id,
                 Title = media.Title.EnglishTitle ?? media.Title.NativeTitle,
                 Author = author?.Name.FullName ?? "Unknown",
-                TotalChapters = media.Chapters,
+                TotalChapters = media.Chapters ?? 0,
                 CoverImageUrl = media.Cover.ExtraLargeImageUrl.ToString(),
                 Description = media.Description ?? "",
                 Status = media.Status.GetValueOrDefault(),

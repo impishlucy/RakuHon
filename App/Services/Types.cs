@@ -1,4 +1,5 @@
 using SQLite;
+// ReSharper disable All
 
 namespace RakuHon;
 
@@ -39,7 +40,7 @@ public class Manga
     public int? TotalChapters { get; set; }
 
     [MaxLength(1000)]
-    public string? CoverImageUrl { get; set; }
+    public string CoverImageUrl { get; set; } = string.Empty;
 
     [MaxLength(5000)]
     public string? Description { get; set; }

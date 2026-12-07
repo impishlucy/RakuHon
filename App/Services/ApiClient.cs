@@ -46,7 +46,7 @@ public static class ApiClient
         var result = await SendAsync<int>(
             HttpMethod.Get, "auth/check", null, false);
 
-        if (result.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
             return -1;
         }
@@ -64,7 +64,7 @@ public static class ApiClient
         var result = await SendAsync<LoginResponse>(
             HttpMethod.Post, "auth/register", new RegisterRequest(username, password, inviteCode), auth: false);
 
-        if (result.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
             Globals.RaiseError(result.Error.Message);
             return false;
@@ -89,7 +89,7 @@ public static class ApiClient
         var result = await SendAsync<LoginResponse>(
             HttpMethod.Post, "auth/login", new LoginRequest(username, password), auth: false);
 
-        if (result.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
             Globals.RaiseError(result.Error.Message);
             return result;
@@ -112,7 +112,7 @@ public static class ApiClient
         var result = await SendAsync<bool>(
             HttpMethod.Delete, "account/delete", null);
 
-        if (result.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
             Globals.RaiseError(result.Error.Message);
             return false;
@@ -128,7 +128,7 @@ public static class ApiClient
         var result = await SendAsync<bool>(
             HttpMethod.Patch, "account/update", password);
 
-        if (result.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
             Globals.RaiseError(result.Error.Message);
             return false;
@@ -152,21 +152,22 @@ public static class ApiClient
             return new ApiResult<LoginResponse>(null, new ApiError("No saved credentials."));
         }
 
-        var login = await LoginAsync(user, pass);
+        var result = await LoginAsync(user, pass);
         
-        if (login.Error is not null)
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(login.Error.Message);
+            Globals.RaiseError(result.Error.Message);
+            return new ApiResult<LoginResponse>(null, new ApiError(result.Error.Message));
         }
         
-        if (login.Value is null)
+        if (result.Value is null)
         {
             Globals.RaiseError("Login API returned null.");
-            return login;
+            return new ApiResult<LoginResponse>(null, new ApiError("Login API returned null."));
         }
         
-        await SaveSessionAsync(user, pass, login.Value.AccessToken);
-        return login;
+        await SaveSessionAsync(user, pass, result.Value.AccessToken);
+        return result;
     }
 
     /// <summary>Saves the authenticated user's session credentials and access token, then marks the API client as authenticated.</summary>
@@ -185,19 +186,41 @@ public static class ApiClient
     // Library endpoints
 
     /// <summary>Retrieves the authenticated user's manga library from the configured server.</summary>
-    /// <return>A task that represents the asynchronous operation. The result contains the manga list when successful, or an API error when the request fails.</return>
-    public static Task<ApiResult<List<Manga>>> GetLibraryAsync()
-        => SendAsync<List<Manga>>(HttpMethod.Get, "library", null);
+    /// <return>A task that represents the asynchronous operation. The result contains the manga list when successful, or an empty List when the request fails.</return>
+    public static async Task<List<Manga>> GetLibraryAsync()
+    {
+        var result = await SendAsync<List<Manga>>(HttpMethod.Get, "library", null);
+        
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return new List<Manga>();
+        
+        if (result.Value is null) return new List<Manga>();
+        
+        return result.Value;
+    }
 
     /// <summary>Retrieves the authenticated user's library entries, including reading progress and status information.</summary>
-    /// <return>A task that resolves to an API result containing the library entries, or an error if the request fails.</return>
-    public static Task<ApiResult<List<LibraryEntry>>> GetLibraryEntriesAsync()
-        => SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null);
+    /// <return>A task that resolves to an API result containing the library entries, or an empty List if the request fails.</return>
+    public static async Task<List<LibraryEntry>> GetLibraryEntriesAsync()
+    {
+        var result = await SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null);
+        
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return new List<LibraryEntry>();
+        
+        if (result.Value is null) return new List<LibraryEntry>();
+        
+        return result.Value;
+    }
 
     /// <summary>Requests a server-side rescan of the authenticated user's library.</summary>
-    /// <return>The API result containing <c>true</c> if the rescan request succeeds; otherwise, an error describing the failure.</return>
-    public static Task<ApiResult<bool>> RescanLibrary()
-        => SendAsync<bool>(HttpMethod.Patch, "library/rescan", null);
+    /// <return>The API result containing <c>true</c> if the rescan request succeeds; otherwise false.</return>
+    public static async Task<bool> RescanLibrary()
+    {
+        var result = await SendAsync<bool>(HttpMethod.Patch, "library/rescan", null);
+        
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return false;
+        
+        return result.Value;
+    }
     
     // Manga endpoints
 
@@ -208,7 +231,7 @@ public static class ApiClient
     /// <param name="status">The media entry status to apply to the library entry.</param>
     /// <param name="score">The optional score to save for the manga.</param>
     /// <returns>A task that returns the API result containing the server message response.</returns>
-    public static Task<ApiResult<MessageResponse>> UpdateProgressAsync(
+    public static async Task<bool> UpdateProgressAsync(
         int mangaId,
         int currentChapter,
         int currentPage,
@@ -216,15 +239,14 @@ public static class ApiClient
         int? score = null)
     {
         var request = new LibraryEntryRequest(currentChapter, currentPage, status, score);
-        return SendAsync<MessageResponse>(
+        
+        var result = await SendAsync<MessageResponse>(
             HttpMethod.Patch, $"manga/progress/{mangaId}", request);
+        
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return false;
+        
+        return true;
     }
-
-    /// <summary>Asynchronously retrieves the manga associated with the specified identifier.</summary>
-    /// <param name="id">The identifier of the manga to retrieve.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains the requested manga.</returns>
-    public static Task<ApiResult<Manga>> GetMangaAsync(int id)
-        => SendAsync<Manga>(HttpMethod.Get, $"manga/{id}", null);
 
     /// <summary>Downloads the specified manga chapter from the configured server to the local cache.</summary>
     /// <param name="mangaId">The identifier of the manga containing the chapter.</param>
@@ -345,17 +367,17 @@ public static class ApiClient
 
             // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
             var raw = await response.Content.ReadAsStringAsync();
-            ApiResult<T>? parsed;
+            ApiResult<T>? result;
             try
             {
-                parsed = JsonSerializer.Deserialize<ApiResult<T>>(raw, Json);
+                result = JsonSerializer.Deserialize<ApiResult<T>>(raw, Json);
             }
             catch (Exception ex)
             {
                 return new ApiResult<T>(default, new ApiError("[Internal] Json Deserialization failed: " + ex.Message));
             }
             
-            if (parsed is null)
+            if (result is null)
             {
                 return new ApiResult<T>(default, new ApiError("[Internal] Json Deserialization failed (response null)"));
             }
@@ -363,18 +385,18 @@ public static class ApiClient
             if (response.IsSuccessStatusCode)
             {
                 // Edgecase handling
-                if (parsed.Error != null && !string.IsNullOrEmpty(parsed.Error.Message))
-                    Globals.RaiseError("[WARN] Api Status OK, but error present: " + parsed.Error.Message);
+                if (result.Error != null && !string.IsNullOrEmpty(result.Error.Message))
+                    Globals.RaiseError("[WARN] Api Status OK, but error present: " + result.Error.Message);
                 
-                // Everything is as expected, return the parsed result.
-                return parsed;
+                // Everything is as expected, return the result result.
+                return result;
             }
             
             if (!response.IsSuccessStatusCode)
             {
                 // Edgecase handling
                 // API error, but also no error message in the response.
-                if (parsed.Error == null || string.IsNullOrEmpty(parsed.Error.Message))
+                if (result.Error == null || string.IsNullOrEmpty(result.Error.Message))
                 {
                     if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                     {
@@ -390,7 +412,7 @@ public static class ApiClient
                 }
                 
                 // Display the error message.
-                return new ApiResult<T>(default, new ApiError(parsed.Error.Message));
+                return new ApiResult<T>(default, new ApiError(result.Error.Message));
             }
             
             // Fallback 
@@ -401,4 +423,32 @@ public static class ApiClient
             return new ApiResult<T>(default, new ApiError("[Exception] " + ex.Message));
         }
     }
+    
+    public static async Task<string> TestApi(string url)
+    {
+        HttpClient http;
+            
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            http = new HttpClient
+            {
+                BaseAddress = new Uri(url.TrimEnd('/') + "/"),
+                Timeout = TimeSpan.FromSeconds(3)
+            };
+        }
+        else
+        {
+            return "Server URL cannot be empty.";
+        }
+            
+        var result = await http.GetAsync("health");
+            
+        if (!result.IsSuccessStatusCode)
+        {
+            return "Server is not responding. Is the server running / reachable and the URL correct?";
+        }
+            
+        return "OK";
+    }
+    
 }

@@ -15,8 +15,8 @@ public static class SettingsService
     /// </summary>
     public static AppTheme Theme
     {
-        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Unspecified)));
-        set { Preferences.Set("ui_theme", value.ToString().ToLower()); UIChanged?.Invoke(); }
+        get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Unspecified)), ignoreCase: true);
+        set { Preferences.Set("ui_theme", value.ToString()); UIChanged?.Invoke(); }
     }
 
     /// <summary>
@@ -62,6 +62,24 @@ public static class SettingsService
     {
         get => Preferences.Get("server_url", "");
         set => Preferences.Set("server_url", value);
+    }
+    
+    /// <summary>
+    /// Gets or sets the last time the local Manga database was updated.
+    /// </summary>
+    public static DateTime MangaDatabaseLastUpdated
+    {
+        get => Preferences.Get("manga_time", DateTime.MinValue);
+        set => Preferences.Set("manga_time", value);
+    }
+    
+    /// <summary>
+    /// Gets or sets the minimum time difference in minutes between when the local Manga database will get Updated.
+    /// </summary>
+    public static int MangaDatabaseUpdateInterval
+    {
+        get => Preferences.Get("manga_time", 60);
+        set => Preferences.Set("manga_time", value);
     }
     
 }

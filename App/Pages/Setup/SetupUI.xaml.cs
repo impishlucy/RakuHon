@@ -19,8 +19,17 @@ public partial class SetupUI
         SettingsService.AllowSwipeBack = SwipeBack.IsToggled;
     }
 
-    private void Confirm(object? sender, EventArgs e)
+    private async void Confirm(object? sender, EventArgs e)
     {
-        Navigation.PushAsync(new SetupServer());
+        try
+        {
+            ConfirmButton.IsEnabled = false;
+            Globals.PushPage(typeof(SetupServer));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[SetupUI] Confirm " + ex.Message);
+            ConfirmButton.IsEnabled = false;
+        }
     }
 }

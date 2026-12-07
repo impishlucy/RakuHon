@@ -7,6 +7,13 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Apple platforms link the system sqlite3; Android uses e_sqlite3.
+#if IOS
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_sqlite3());
+#else
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
+#endif
+        
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
@@ -18,7 +25,15 @@ public static class MauiProgram
             });
 
 #if DEBUG
-        builder.Logging.AddDebug();
+        try
+        {
+            SQLitePCL.raw.sqlite3_libversion();
+            Log.Info("[SQLite] provider OK");
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"[SQLite] NOT initialized: {ex.Message}");
+        }
 #endif
         return builder.Build();
     }
