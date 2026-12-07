@@ -12,8 +12,10 @@
     <ShellContent
         Title="Home"
         x:Name="LoadPage"
-        Route="Main" />
+        Route="Main" 
+        ContentTemplate="{DataTemplate local:AppPage}"/>
     
     <ShellContent Route="mainmenu" ContentTemplate="{DataTemplate local:Library}" />
+    <ShellContent Route="stylesetup" ContentTemplate="{DataTemplate local:SetupStyle}" />
 
 </Shell>

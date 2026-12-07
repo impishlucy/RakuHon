@@ -54,15 +54,15 @@ public static class AniListService
     /// Gets an authenticated AniList client with interactive queue priority.
     /// </summary>
     /// <return>A task that returns the authenticated AniList client, or null if authentication cannot be completed.</return>
-    public static AniClient? GetClient()
-        => EnqueueAsync(Priorities.Interactive, GetClientCoreAsync).Result;
+    public static Task<AniClient?> GetClientAsync()
+        => EnqueueAsync(Priorities.Interactive, GetClientCoreAsync);
 
     /// <summary>
     /// Gets the authenticated user's AniList manga library with interactive queue priority.
     /// </summary>
     /// <return>A task that returns the authenticated user's AniList manga library, or null if it cannot be retrieved.</return>
-    public static MediaEntryList? GetUserLibrary()
-        => FetchUserLibraryAsync(Priorities.Interactive).Result;
+    public static Task<MediaEntryList?> GetUserLibraryAsync()
+        => FetchUserLibraryAsync(Priorities.Interactive);
 
     /// <summary>
     /// Gets the authenticated user's AniList media list entry for the specified media item.
@@ -70,8 +70,8 @@ public static class AniListService
     /// </summary>
     /// <param name="mediaId">The AniList media identifier to retrieve the entry for.</param>
     /// <returns>A task that returns the media entry when found; otherwise, null.</returns>
-    public static MediaEntry? GetMediaEntry(int mediaId)
-        => EnqueueAsync(Priorities.Interactive, () => GetMediaEntryCoreAsync(mediaId)).Result;
+    public static Task<MediaEntry?> GetMediaEntryAsync(int mediaId)
+        => EnqueueAsync(Priorities.Interactive, () => GetMediaEntryCoreAsync(mediaId));
 
     /// <summary>
     /// Queues a fire-and-forget AniList reading progress update to be processed by the request queue.

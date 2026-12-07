@@ -99,38 +99,4 @@ public static class SecStorage
     {
         SecureStorage.Remove(AniListTokenKey);
     }
-
-    /// <summary>
-    /// Synchronous versions of the SecureStorage Calls
-    /// </summary>
-    public static class UI
-    {
-        public static string GetAniListToken()
-        {
-            var token = SecureStorage.GetAsync(AniListTokenKey).Result;
-            
-            if (token == null) return "";
-            
-            return token;
-        }
-        
-        public static void SetAniListToken(string token)
-        {
-            SecureStorage.SetAsync(AniListTokenKey, token);
-        }
-        
-        public static string GetPassword()
-        {
-            var pw = SecureStorage.GetAsync(ApiUserPassword).Result;
-            
-            if (pw == null) return "";
-
-            return pw;
-        }
-        
-        public static void SetPassword(string password)
-        {
-            SecureStorage.SetAsync(ApiUserPassword, password);
-        }
-    }
 }

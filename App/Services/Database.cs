@@ -60,24 +60,4 @@ public static class Database
         await connection.CreateTableAsync<LibraryEntry>();
         await connection.CreateTableAsync<MangaFile>();
     }
-
-    /// <summary>
-    /// Synchronous versions of the Database Calls
-    /// </summary>
-    public static class UI
-    {
-        public static string Username()
-        {
-            var db = GetConnectionAsync().Result;
-            
-            var user = db.Table<User>().FirstOrDefaultAsync().Result;
-            
-            if (user == null)
-            {
-                return "";
-            }
-            
-            return user.Username;
-        }
-    }
 }

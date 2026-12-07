@@ -16,7 +16,7 @@ public partial class SetupAniList
         {
             if (!string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
             {
-                var client = AniListService.GetClient();
+                var client = AniListService.GetClientAsync();
                 if (client != null && client.IsAuthenticated)
                 {
                     Globals.RaiseError("AniList is already authenticated, skipping setup.");

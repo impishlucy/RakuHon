@@ -122,7 +122,7 @@ public static class Endpoints
             if (!PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
             {
                 return Results.Json(new ApiResult<LoginResponse>(default,
-                    new ApiError("Invalid username or password")));
+                    new ApiError("Invalid password")));
             }
 
             await Database.UpdateLastLoginAsync(user.Id);
@@ -173,17 +173,17 @@ public static class Endpoints
             await Database.UpdatePasswordAsync(userId.Value, passwordHash);
             
             return Results.Ok();
-        });
+        }).RequireAuthorization();
         
-        app.MapDelete("/account/delete", async (HttpContext context) =>
+        app.MapDelete("/account/delete{id:int}", async (HttpContext context, int id) =>
         {
             var userId = await AuthMiddleware.GetUserId(context);
-            if (userId == null)
+            if (userId == null && id != 1) //Only Self or Admin
                 return Results.Unauthorized();
             
-            await Database.RemoveUserAsync(userId);
+            await Database.RemoveUserAsync(id);
             return Results.Ok();
-        });
+        }).RequireAuthorization();
 
         app.MapPut("/account/invite", async (HttpContext context) =>
         {
@@ -192,7 +192,7 @@ public static class Endpoints
                 return Results.Unauthorized();
 
             return Results.Ok(await Database.CreateNewInviteCodeAsync());
-        });
+        }).RequireAuthorization();
         
         app.MapGet("/account/invites", async (HttpContext context) =>
         {
@@ -201,7 +201,7 @@ public static class Endpoints
                 return Results.Unauthorized();
 
             return Results.Ok(await Database.GetAllInvitesAsync());
-        });
+        }).RequireAuthorization();
 
         // Library endpoints
         var library = app.MapGroup("/library").RequireAuthorization();

@@ -25,6 +25,7 @@
             <Label Text="Preparing your library…"
                    Style="{StaticResource MutedLabel}"
                    HorizontalTextAlignment="Center"/>
+            <Button Text="Reset Data" Clicked="Button_OnClicked"/>
         </VerticalStackLayout>
     </Grid>
 

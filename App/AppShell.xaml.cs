@@ -1,5 +1,7 @@
 ﻿namespace RakuHon;
 
+// TODO: GO Trough all broken xaml.cs files and replace all .UI code with async/await inside a Task.Run
+
 public partial class AppShell
 {
     private Border? _toast;
@@ -8,53 +10,74 @@ public partial class AppShell
     public AppShell()
     {
         InitializeComponent();
-    
-        Globals.Error += ShowErrorToast;
 
-        if (string.IsNullOrEmpty(SettingsService.UserName)) 
+        Globals.Error += ShowErrorToast;
+        Loaded += OnLoaded;
+    }
+
+    void OnLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnLoaded;
+        Task.Run(Boot);
+    }
+
+    void Boot()
+    {
+        if (string.IsNullOrEmpty(SettingsService.UserName))
         {
             if (string.IsNullOrEmpty(Database.UI.Username()))
             {
                 // Either new user or severely broken data
                 Globals.LogoutUser();
-                LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
+                SetPage(typeof(SetupStyle));
+                return;
             }
             // Repair Bugged App State
             SettingsService.UserName = Database.UI.Username();
         }
-        
+
         if (SettingsService.Theme == AppTheme.Unspecified)
         {
-            LoadPage.ContentTemplate = new DataTemplate(typeof(SetupStyle));
+            SetPage(typeof(SetupStyle));
+            return;
         }
-        
+
         var api = ApiClient.UI.TestApi(SettingsService.ServerUrl);
 
         if (api != "OK")
         {
             // Offline but we have userdata, so start in Offlinemode
-            LoadPage.ContentTemplate = new DataTemplate(typeof(Library));
+            SetPage(typeof(Library));
+            return;
         }
 
         // Logged in and authenticated, show library page
         ApiClient.UI.AutoLogin();
-        
+
         if (!string.IsNullOrEmpty(SecStorage.UI.GetAniListToken()))
-            AniListService.GetClient();
-        
-        LoadPage.ContentTemplate = new DataTemplate(typeof(Library));
+            AniListService.GetClientAsync();
+
+        SetPage(typeof(Library));
     }
-    
+
+    // Shell caches the realized page. Null it or the new template is ignored.
+    void SetPage(Type pageType) => MainThread.BeginInvokeOnMainThread(() =>
+    {
+        LoadPage.Content = null;
+        LoadPage.ContentTemplate = new DataTemplate(pageType);
+    });
+
     private void ShowErrorToast(string message)
     {
         MainThread.BeginInvokeOnMainThread(async void () =>
         {
             try
             {
-                await _toastCts?.CancelAsync()!;
+                // was: await _toastCts?.CancelAsync()!  -> await null on first toast
+                if (_toastCts is not null)
+                    await _toastCts.CancelAsync();
 
-                if (_toast is not null)
-                    RemoveLogicalChild(_toast);
+                DetachToast();
 
                 _toastCts = new CancellationTokenSource();
 
@@ -63,7 +86,6 @@ public partial class AppShell
                     Content = new Label
                     {
                         Text = message,
-                        
                     }
                 };
 
@@ -72,15 +94,16 @@ public partial class AppShell
                     Command = new Command(() =>
                     {
                         _toastCts?.Cancel();
-                        RemoveLogicalChild(_toast);
-                        _toast = null;
+                        DetachToast();
                     })
                 });
 
-                AddLogicalChild(_toast);
-
                 _toast.Opacity = 0;
                 _toast.TranslationY = 30;
+
+                // Shell is not a layout — put the toast in the current page's overlay grid.
+                if (CurrentPage is not AppPage host) return;
+                host.RootLayer.Children.Add(_toast);
 
                 await Task.WhenAll(
                     _toast.FadeToAsync(1, 150),
@@ -102,13 +125,20 @@ public partial class AppShell
                     _toast.FadeToAsync(0, 150),
                     _toast.TranslateToAsync(0, 30, 150));
 
-                RemoveLogicalChild(_toast);
-                _toast = null;
+                DetachToast();
             }
             catch
             {
                 // ignored
             }
         });
+    }
+
+    // RemoveLogicalChild on Shell doesn't detach it from the page's grid.
+    void DetachToast()
+    {
+        if (_toast is null) return;
+        (_toast.Parent as Layout)?.Children.Remove(_toast);
+        _toast = null;
     }
 }

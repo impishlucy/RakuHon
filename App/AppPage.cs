@@ -4,31 +4,29 @@ namespace RakuHon;
 
 public class AppPage : ContentPage
 {
-
-    /// Derived pages override this to repaint theme-dependent surfaces (e.g. Skia canvas).
-    protected virtual void OnUiSettingsApplied() { }
-    
-    readonly static Grid _root = new() { BackgroundColor = Colors.Transparent, SafeAreaEdges = SafeAreaEdges.None };
-    readonly static Grid _safe = new();
+    // INSTANCE fields — never static. Each page owns its own tree.
+    readonly Grid _root = new() { BackgroundColor = Colors.Transparent, SafeAreaEdges = SafeAreaEdges.None };
+    readonly Grid _safe = new();
     readonly SwipeGestureRecognizer _swipeBack;
+
     View? _content;
     bool _wrapping;
+    bool _backButtonAdded;
 
-   
-    protected Grid RootLayer => _root;
+    internal Grid RootLayer => _root;
 
     public AppPage()
     {
         _swipeBack = new SwipeGestureRecognizer { Direction = SwipeDirection.Right, Threshold = 100 };
         _swipeBack.Swiped += async (_, _) => await GoBackAsync();
 
+        // Build the tree ONCE, up front. This is what was missing.
+        _root.Children.Add(_safe);
+
         ChildAdded += OnContentChildAdded;
-        ApplyUiSettings();
-        
-        if (Application.Current != null)
-        {
-            Application.Current.RequestedThemeChanged += OnThemeChanged;
-        }
+
+        // No ApplyUiSettings() here — it calls a virtual method before
+        // derived fields exist. OnAppearing handles it.
     }
 
     void OnContentChildAdded(object? sender, ElementEventArgs e)
@@ -37,11 +35,14 @@ public class AppPage : ContentPage
             return;
 
         _wrapping = true;
-        Content = _root;
+
         if (_content is not null)
             _safe.Children.Remove(_content);
+
         _content = view;
         _safe.Children.Insert(0, view);
+        Content = _root;
+
         _wrapping = false;
     }
 
@@ -49,8 +50,10 @@ public class AppPage : ContentPage
     {
         base.OnAppearing();
         SettingsService.UIChanged += ApplyUiSettings;
+
         if (Application.Current is { } app)
             app.RequestedThemeChanged += OnThemeChanged;
+
         ApplyUiSettings();
     }
 
@@ -58,36 +61,37 @@ public class AppPage : ContentPage
     {
         base.OnDisappearing();
         SettingsService.UIChanged -= ApplyUiSettings;
+
         if (Application.Current is { } app)
             app.RequestedThemeChanged -= OnThemeChanged;
     }
+
+    /// Derived pages override this to repaint theme-dependent surfaces (e.g. Skia canvas).
+    protected virtual void OnUiSettingsApplied() { }
 
     void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => ApplyUiSettings();
 
     void ApplyUiSettings()
     {
-        bool light = Application.Current?.RequestedTheme != AppTheme.Dark;
+        bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
 
-        Shell.SetPresentationMode(this, light
-            ? PresentationMode.NotAnimated
-            : PresentationMode.Animated);
-        
+        Shell.SetPresentationMode(this, dark
+            ? PresentationMode.Animated
+            : PresentationMode.NotAnimated);
+
         bool extend = SettingsService.ExtendBehindNotch;
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
         _safe.SafeAreaEdges = extend ? SafeAreaEdges.All : SafeAreaEdges.None;
 
-        bool swipe = SettingsService.AllowSwipeBack
-                     && (DeviceInfo.Platform == DevicePlatform.Android || DeviceInfo.Platform == DevicePlatform.iOS)
-                     && Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool swipe = SettingsService.AllowSwipeBack && dark
+                     && (DeviceInfo.Platform == DevicePlatform.Android || DeviceInfo.Platform == DevicePlatform.iOS);
 
-        if (swipe && !_root.GestureRecognizers.Contains(_swipeBack))
-            _root.GestureRecognizers.Add(_swipeBack);
-        else if (!swipe && _root.GestureRecognizers.Contains(_swipeBack))
-            _root.GestureRecognizers.Remove(_swipeBack);
-        
+        bool has = _root.GestureRecognizers.Contains(_swipeBack);
+        if (swipe && !has) _root.GestureRecognizers.Add(_swipeBack);
+        else if (!swipe && has) _root.GestureRecognizers.Remove(_swipeBack);
+
         OnUiSettingsApplied();
     }
-    
 
     async Task GoBackAsync()
     {
@@ -97,16 +101,16 @@ public class AppPage : ContentPage
             await Navigation.PopAsync();
     }
 
+    /// Adds the floating back button as an overlay on top of the content.
     public void CreateBackButton()
     {
-        var backButton = BuildBackButton();
-        _safe.Children.Add(backButton);
-        _root.Children.Add(_safe);
+        if (_backButtonAdded) return;
+        _backButtonAdded = true;
+        _root.Children.Add(BuildBackButton());
     }
 
     Border BuildBackButton()
     {
-        
         var glyph = new Label
         {
             Text = "‹",

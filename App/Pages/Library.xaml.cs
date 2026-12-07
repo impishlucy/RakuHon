@@ -15,4 +15,10 @@ public partial class Library
     {
         // Change to the Settings
     }
+
+    private void Button_OnClicked(object? sender, EventArgs e)
+    {
+        Globals.LogoutUser();
+        Shell.Current.GoToAsync("//stylesetup");
+    }
 }
