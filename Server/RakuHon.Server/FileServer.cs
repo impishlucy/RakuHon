@@ -13,7 +13,7 @@ public static class FileServer
     /// </return>
     public static bool Initialize()
     {
-        Globals.MangaPath = Environment.GetEnvironmentVariable("MANGA_PATH") ?? String.Empty;
+        Globals.MangaPath = Environment.GetEnvironmentVariable("DIR") ?? String.Empty;
         
         if (!Directory.Exists(Globals.MangaPath))
         {

@@ -1,4 +1,5 @@
 using MySqlConnector;
+using RakuHon.Server;
 
 namespace RakuHon;
 
@@ -34,7 +35,17 @@ public static class DB
     /// </return>
     public static MySqlConnection GetConnection()
     {
-        return new MySqlConnection(ConnectionString);
+        try
+        {
+            return new MySqlConnection(ConnectionString);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("[MYSQL] Exception: " + e);
+            Stop.Server();
+        }
+        // Impossible to reach, but return a valid MySqlConnection to satisfy the compiler
+        return new MySqlConnection();
     }
 
     /// <summary>
@@ -44,31 +55,33 @@ public static class DB
     /// Opens a database connection, checks for the Users, Manga, LibraryEntries, and MangaFiles tables,
     /// and creates them when the schema has not already been initialized.
     /// </remarks>
-    public static void Initialize()
+    public static async void Initialize()
     {
-        using var connection = GetConnection();
-        connection.Open();
-        
-        // Check if tables exist
-        var tableCheck = @"
+        try
+        {
+            await using var connection = GetConnection();
+            connection.Open();
+
+            // Check if tables exist
+            var tableCheck = @"
             SELECT COUNT(*) 
             FROM information_schema.tables 
             WHERE table_schema = DATABASE() 
             AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles', 'RegisterCodes')";
-        
-        using var checkCmd = new MySqlCommand(tableCheck, connection);
-        var tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
-        
-        if (tableCount == 5)
-        {
-            Console.WriteLine("[DB] Tables already exist, starting normally.");
-            return;
-        }
-        
-        Console.WriteLine("[DB] Tables do not exist or are incomplete, creating them...");
-        
-        // Create tables
-        var createTables = @"
+
+            using var checkCmd = new MySqlCommand(tableCheck, connection);
+            var tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
+
+            if (tableCount == 5)
+            {
+                Console.WriteLine("[DB] Tables already exist, starting normally.");
+                return;
+            }
+
+            Console.WriteLine("[DB] Tables do not exist or are incomplete, creating them...");
+
+            // Create tables
+            var createTables = @"
             CREATE TABLE IF NOT EXISTS Users (
                 Id INT AUTO_INCREMENT PRIMARY KEY,
                 Username VARCHAR(50) NOT NULL UNIQUE,
@@ -121,13 +134,19 @@ public static class DB
                 ExpiresAt DATETIME NOT NULL
             );
         ";
-        
-        using var createCmd = new MySqlCommand(createTables, connection);
-        createCmd.ExecuteNonQuery();
-        
-        Console.WriteLine("[DB] Tables created successfully");
-        
-        connection.Close();
+
+            using var createCmd = new MySqlCommand(createTables, connection);
+            createCmd.ExecuteNonQuery();
+
+            Console.WriteLine("[DB] Tables created successfully");
+
+            connection.Close();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("[DB] Error on init: " + ex.Message);
+            Stop.Server();
+        }
     }
 }
 

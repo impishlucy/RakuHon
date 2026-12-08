@@ -29,8 +29,12 @@ public static class ApiClient
             _http = new HttpClient
             {
                 BaseAddress = new Uri(url.TrimEnd('/') + "/"),
-                Timeout = TimeSpan.FromSeconds(10)
+                Timeout = TimeSpan.FromSeconds(10),
             };
+            string buildMode;
+            
+            _http.DefaultRequestHeaders.UserAgent.Clear();
+            _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Raku", "Hon"));
         }
 
         var token = SecStorage.GetAuthTokenAsync().Result;

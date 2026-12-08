@@ -11,7 +11,7 @@ if [[ ! -f "$DIR/.env" ]]; then
     exit 1
 fi
 
-MANGA_PATH=$(grep -E '^MANGA_PATH=' "$DIR/.env" | head -n 1 | cut -d '=' -f2- | tr -d '\r' || true)
+MANGA_PATH=$(grep -E '^DIR=' "$DIR/.env" | head -n 1 | cut -d '=' -f2- | tr -d '\r' || true)
 
 if [[ ! -d "$MANGA_PATH" ]]; then
     echo "Error: Manga Path not valid"
@@ -19,7 +19,7 @@ if [[ ! -d "$MANGA_PATH" ]]; then
 fi
 
 echo "Updating package lists..."
-sudo apt update -y > /dev/null
+sudo apt-get update -y > /dev/null
 
 echo "Checking .NET 10 ASP runtime..."
 if ! dotnet --list-runtimes 2>/dev/null | grep -q "Microsoft.AspNetCore.App 10.0"; then
@@ -27,8 +27,8 @@ if ! dotnet --list-runtimes 2>/dev/null | grep -q "Microsoft.AspNetCore.App 10.0
     wget -q https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb -O packages-microsoft-prod.deb > /dev/null
     sudo DEBIAN_FRONTEND=noninteractive dpkg -i packages-microsoft-prod.deb > /dev/null
     rm packages-microsoft-prod.deb > /dev/null
-    sudo apt update -y > /dev/null
-    sudo apt install -y aspnetcore-runtime-10.0 > /dev/null
+    sudo apt-get update -y > /dev/null
+    sudo apt-get install -y aspnetcore-runtime-10.0 > /dev/null
 else
     echo ".NET 10 ASP installed, skipping."
 fi
@@ -63,7 +63,7 @@ if [ "$NEEDS_MYSQL_INSTALL" = true ]; then
     if [ "$NEEDS_MYSQL_INSTALL" = true ]; then
         echo "Installing MySQL 9.7 LTS..."
         export DEBIAN_FRONTEND=noninteractive
-        sudo apt install -y wget lsb-release > /dev/null
+        sudo apt-get install -y wget gnupg lsb-release > /dev/null
 
         MYSQL_APT=$(wget -qO- https://dev.mysql.com/downloads/repo/apt/ | grep -oE "mysql-apt-config_[0-9.]+-[0-9]+_all\.deb" | head -1)
         wget -q "https://dev.mysql.com/get/${MYSQL_APT}" -O mysql-apt-config.deb > /dev/null
@@ -72,8 +72,8 @@ if [ "$NEEDS_MYSQL_INSTALL" = true ]; then
         sudo DEBIAN_FRONTEND=noninteractive dpkg -i mysql-apt-config.deb > /dev/null
         rm mysql-apt-config.deb > /dev/null
 
-        sudo apt update -y > /dev/null
-        sudo DEBIAN_FRONTEND=noninteractive apt install -y mysql-server > /dev/null
+        sudo apt-get update -y > /dev/null
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mysql-server > /dev/null
 
         if [ "$IS_FRESH_INSTALL" = true ]; then
             echo "Configuring fresh MySQL installation..."

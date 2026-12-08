@@ -259,7 +259,7 @@ public static class Endpoints
             return Results.Ok();
         });
 
-        manga.MapGet("/{id:int}/file/{chapter:int}", async (HttpContext context, int id, int chapter) =>
+        manga.MapGet("/{id:int}/file/{chapter:float}", async (HttpContext context, int id, float chapter) =>
         {
             var userId = await AuthMiddleware.GetUserId(context);
             if (userId == null)

@@ -39,7 +39,7 @@ public class Manga
     [MaxLength(500)]
     public string Author { get; set; } = string.Empty;
 
-    public int TotalChapters { get; set; }
+    public float TotalChapters { get; set; }
 
     [MaxLength(1000)]
     public string CoverImageUrl { get; set; } = string.Empty;
@@ -93,7 +93,7 @@ public class MangaFile
     [Required]
     public int MangaId { get; set; }
 
-    public int ChapterNumber { get; set; }
+    public float ChapterNumber { get; set; }
 
     [Required, MaxLength(500)]
     public string FilePath { get; set; } = string.Empty;

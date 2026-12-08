@@ -2,5 +2,8 @@
 .localised
 .DS_Store
 
-#Do not the env var
+#Do not publish the env var
 Secret.cs
+
+#Do not publish the Build folder
+/Build
