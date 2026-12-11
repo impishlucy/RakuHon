@@ -8,11 +8,11 @@
 
     <Grid RowDefinitions="Auto,*">
         <VerticalStackLayout Grid.Row="1"
-                             VerticalOptions="Center"
-                             HorizontalOptions="Center"
                              Spacing="50">
-            <Label x:Key="Headline" Text="Server URL"/>
-            <Entry x:Name="ServerUrl" Placeholder="https://your.domain.com" Completed="SaveAndTestServerURL"/>
+            <Label Style="{StaticResource Headline}" Text="Server URL"/>
+            <Entry x:Name="ServerUrl"
+                   Placeholder="https://your.domain.com"
+                   Completed="SaveAndTestServerURL"/>
             <Button x:Name="TestURLButton" Clicked="ManualSaveAndTestServerURL" Text="Save"/>
         </VerticalStackLayout>
     </Grid>

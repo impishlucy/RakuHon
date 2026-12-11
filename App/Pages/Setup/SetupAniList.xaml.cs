@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Maui.Networking;
 
 namespace RakuHon;
 
@@ -15,10 +16,18 @@ public partial class SetupAniList
         Loaded += OnLoaded;
     }
     
-    void OnLoaded(object? sender, EventArgs e)
+    async void OnLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnLoaded;
-        Task.Run(Boot);
+
+        try
+        {
+            await Boot();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[SetupAniList] Boot failed: " + ex.Message);
+        }
     }
 
     async Task Boot()
@@ -34,7 +43,7 @@ public partial class SetupAniList
                     if (client != null && client.IsAuthenticated)
                     {
                         Globals.RaiseError("AniList is already authenticated, skipping setup.");
-                        Globals.SetPage(typeof(Library));
+                        Globals.SetPage(new Library());
                     }
                     Globals.RaiseError("AniList authentication expired, you need to log in again.");
                     await SecStorage.SetAniListTokenAsync("");
@@ -43,7 +52,7 @@ public partial class SetupAniList
             else
             {
                 Globals.RaiseError("AniList is not available while offline, skipping setup.");
-                Globals.SetPage(typeof(Library));
+                Globals.SetPage(new Library());
             }
         }
         catch (Exception ex)
@@ -63,7 +72,7 @@ public partial class SetupAniList
             bool success = await AniListAuth.NewLogin();
             if (success)
             {
-                Globals.SetPage(typeof(Library));
+                Globals.SetPage(new Library());
             }
 
         }
@@ -83,7 +92,7 @@ public partial class SetupAniList
     {
         try
         {
-            Globals.SetPage(typeof(Library));
+            Globals.SetPage(new Library());
         }
         catch (Exception ex)
         {

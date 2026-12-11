@@ -1,3 +1,7 @@
+using System;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Storage;
+
 namespace RakuHon;
 
 /// <summary>
@@ -17,24 +21,6 @@ public static class SettingsService
     {
         get => Enum.Parse<AppTheme>(Preferences.Get("ui_theme", nameof(AppTheme.Unspecified)), ignoreCase: true);
         set { Preferences.Set("ui_theme", value.ToString()); UIChanged?.Invoke(); }
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the app content extends into the display cutout area behind the device notch.
-    /// </summary>
-    public static bool ExtendBehindNotch
-    {
-        get => Preferences.Get("ui_extend_notch", true);
-        set { Preferences.Set("ui_extend_notch", value); UIChanged?.Invoke(); }
-    }
-    
-    /// <summary>
-    /// Gets or sets whether swipe-back navigation is allowed.
-    /// </summary>
-    public static bool AllowSwipeBack
-    {
-        get => Preferences.Get("swipe_back", false);
-        set { Preferences.Set("swipe_back", value); UIChanged?.Invoke(); }
     }
     
     /// <summary>

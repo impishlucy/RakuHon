@@ -34,8 +34,8 @@ public static class JwtTokenGenerator
         try
         {
             var token = new JwtSecurityToken(
-                issuer: "RakuHon",
-                audience: "RakuHon",
+                issuer: Globals.JwtIssuer,
+                audience: Globals.JwtAudience,
                 claims: claims,
                 expires: DateTime.UtcNow.AddDays(7),
                 signingCredentials: credentials);
@@ -52,36 +52,5 @@ public static class JwtTokenGenerator
             
             return null;
         }
-    }
-
-    /// <summary>
-    /// Validates the specified JSON Web Token using the configured signing key, issuer, audience, and lifetime settings.
-    /// </summary>
-    /// <param name="token">The JSON Web Token string to validate.</param>
-    /// <return>The claims principal extracted from the validated token.</return>
-    public static ClaimsPrincipal ValidateToken(string token)
-    {
-        if (Globals.IsDebug)
-            Console.WriteLine($"[JwtTokenGenerator] Validating Jwt token");
-        
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Globals.JwtSecret));
-        
-        var validationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = securityKey,
-            ValidateIssuer = true,
-            ValidIssuer = "RakuHon",
-            ValidateAudience = true,
-            ValidAudience = "RakuHon",
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero
-        };
-        
-        if (Globals.IsDebug)
-            Console.WriteLine($"[JwtTokenGenerator] Validated Jwt token");
-        
-        return tokenHandler.ValidateToken(token, validationParameters, out _);
     }
 }

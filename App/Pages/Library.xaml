@@ -5,34 +5,43 @@
                x:Class="RakuHon.Library"
                Title="Loading">
 
-    <Grid RowDefinitions="Auto,*">
-        <Grid Padding="16,12" ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button Text="☰"
-                    Style="{StaticResource SettingsButton}"
+    <Grid RowDefinitions="Auto,Auto,*" VerticalOptions="Fill" HorizontalOptions="Fill">
+        <Grid Row="0" Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Button Grid.Column="0"
+                    Text="☰"
+                    FontSize="30"
+                    Padding="-1,0,0,5"
                     Clicked="OnSettingsClicked"
                     SemanticProperties.Description="Open menu"/>
             <Label Grid.Column="1"
                    Text="RakuHon"
-                   Style="{StaticResource PageTitle}"
+                   Style="{StaticResource Headline}"
                    VerticalOptions="Center"/>
-            <Button Text="↺"
+            <Button Grid.Column="2"
+                    FontSize="32"
+                    Padding="-1,0,0,5"
+                    Text="↺"
                     x:Name="RefreshButton"
-                    Style="{StaticResource SettingsButton}"
                     Clicked="OnRefreshClicked"
                     SemanticProperties.Description="Refresh List"/>
         </Grid>
         
-        <Label x:Name="PrepareLabel"
+        <Label Grid.Row="1"
+               x:Name="PrepareLabel"
                Text="Preparing your library…"
                Style="{StaticResource MutedLabel}"
                HorizontalTextAlignment="Center"/>
-
-        <VerticalStackLayout Grid.Row="1"
-                             VerticalOptions="Center"
-                             HorizontalOptions="Center"
-                             Spacing="20">
-            <Grid x:Name="MangaGrid" ColumnDefinitions="Auto" />
-        </VerticalStackLayout>
+        
+        <ScrollView Grid.Row="2"
+                    Orientation="Vertical"
+                    VerticalOptions="Fill"
+                    HorizontalOptions="Fill">
+            <Grid x:Name="MangaGrid"
+                  VerticalOptions="Start"
+                  HorizontalOptions="Center"
+                  ColumnSpacing="0"
+                  RowSpacing="0"/>
+        </ScrollView>
     </Grid>
 
 </local:AppPage>

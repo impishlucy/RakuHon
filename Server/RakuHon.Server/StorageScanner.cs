@@ -1,189 +1,139 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Kavita.AniListNet;
 
 namespace RakuHon.Server;
 
 /// <summary>
-/// Provides static routines for scanning manga storage locations and synchronizing discovered content with the server database.
+/// Scans manga storage locations and synchronizes discovered content with the database.
 /// </summary>
 public static class StorageScanner
 {
-    
-    // Grab the chapter number from a CBZ file name (Name 2 Subtitle Vol 3 Ch 23.2 v2.cbz -> 23.2)
+    // Name 2 Subtitle Vol 3 Ch 23.2 v2.cbz -> 23.2
     private static readonly Regex ChapterRegex = new(
         @"(?<![vV0-9.])(\d+(?:\.\d+)?)(?=(?:[vV]\d+(?:\.\d+)?|\D)*\.cbz$)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // Serializes scans so FullScan and FileWatcher can't process the same folder twice at once.
+    private static readonly SemaphoreSlim ScanLock = new(1, 1);
+
     /// <summary>
-    /// Scans all manga folders in the configured storage directory and synchronizes discovered manga and CBZ files with the database.
+    /// Scans every manga folder in the configured storage directory.
     /// </summary>
-    /// <return>
-    /// A task that represents the asynchronous full scan operation.
-    /// </return>
     public static async Task FullScan()
     {
         Console.WriteLine("[Scanner/FullScan] Starting full manga directory scan...");
-        
-        var mangaFolders = Directory.GetDirectories(Globals.MangaPath);
-        
-        foreach (var folder in mangaFolders)
-        {
-            await ScanManually(folder);
-        }
-        
-        if (Globals.IsDebug)
-            Console.WriteLine("[Scanner/FullScan] Full scan complete");
-    }
 
-    /// <summary>
-    /// Scans a specified manga folder or CBZ file and synchronizes the discovered content with the database.
-    /// </summary>
-    /// <param name="path">
-    /// The path to a manga directory or CBZ file to scan.
-    /// </param>
-    /// <return>
-    /// A task that represents the asynchronous manual scan operation.
-    /// </return>
-    public static async Task ScanManually(string path)
-    {
-        if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/ScanManually] Scanning path: {path}");
-        
-        if (string.IsNullOrWhiteSpace(path) || !Path.Exists(path))
+        if (string.IsNullOrWhiteSpace(Globals.MangaPath) || !Directory.Exists(Globals.MangaPath))
         {
-            if (Globals.IsDebug)
-                Console.WriteLine($"[Scanner/ScanManually] Invalid path: {path}");
+            Console.WriteLine("[Scanner/FullScan] Manga path missing or invalid.");
             return;
         }
 
-        var isDirectory = Directory.Exists(path);
-        
-        if (isDirectory)
+        foreach (var folder in Directory.GetDirectories(Globals.MangaPath))
+            await ScanManually(folder);
+
+        Console.WriteLine("[Scanner/FullScan] Full scan complete");
+    }
+
+    /// <summary>
+    /// Scans a manga folder or a single CBZ file.
+    /// </summary>
+    public static async Task ScanManually(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.Exists(path))
+            return;
+
+        await ScanLock.WaitAsync();
+        try
         {
-            // It's a folder - check if manga exists
-            var allManga = await Database.GetAllMangaAsync();
-            var existingManga = allManga.FirstOrDefault(m => m.StoragePath == path);
-            
-            if (existingManga == null)
+            if (Directory.Exists(path))
             {
-                // New manga folder - create it and scan all files
-                existingManga = await MapNewManga(path);
-                if (existingManga == null)
-                {
-                    if (Globals.IsDebug)
-                        Console.WriteLine($"[Scanner/ScanManually] Warning: Could not map manga for folder {path}");
-                    return;
-                }
-                
-                // Scan all CBZ files in this new folder
-                var cbzFiles = Directory.GetFiles(path, "*.cbz");
-                foreach (var cbzFile in cbzFiles)
-                {
-                    var fileName = Path.GetFileName(cbzFile);
-                    await MapNewMangaFile(existingManga.Id, cbzFile, fileName);
-                }
-                
-                if (Globals.IsDebug)
-                    Console.WriteLine($"[Scanner/ScanManually] Added new manga {existingManga.Title} with {cbzFiles.Length} chapters");
-            }
-            else
-            {
-                // Existing manga folder - just scan for new files
-                if (Globals.IsDebug)
-                    Console.WriteLine($"[Scanner/ScanManually] Scanning existing manga folder: {path}");
-                
-                var cbzFiles = Directory.GetFiles(path, "*.cbz");
-                foreach (var cbzFile in cbzFiles)
-                {
-                    var fileName = Path.GetFileName(cbzFile);
-                    await MapNewMangaFile(existingManga.Id, cbzFile, fileName);
-                }
-            }
-        }
-        else
-        {
-            // It's a file - must be a CBZ
-            if (Globals.IsDebug)
-                Console.WriteLine($"[Scanner/ScanManually] Scanning file: {path}");
-            
-            if (!path.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase))
-            {
-                if (Globals.IsDebug)
-                    Console.WriteLine($"[Scanner/ScanManually] Invalid file: {path}");
+                await ScanFolder(path);
                 return;
             }
-            
+
+            if (!path.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase))
+                return;
+
             var folder = Path.GetDirectoryName(path)!;
-            var fileName = Path.GetFileName(path);
-            
-            // Check if parent manga exists
-            var existingManga = await Database.GetMangaByStoragePathAsync(folder);
-            
-            if (existingManga == null)
+            var manga = await Database.GetMangaByStoragePathAsync(folder);
+
+            // Unknown folder: map the manga and take everything in it.
+            if (manga is null)
             {
-                // Parent manga doesn't exist - create it first
-                existingManga = await MapNewManga(folder);
-                if (existingManga == null)
-                {
-                    if (Globals.IsDebug)
-                        Console.WriteLine($"[Scanner/ScanManually] Warning: Could not map manga for folder {folder}");
-                    return;
-                }
-                
-                // Now scan all files in the folder (including this one)
-                if (Globals.IsDebug)
-                    Console.WriteLine($"[Scanner/ScanManually] Scanning folder: {folder}");
-                
-                var cbzFiles = Directory.GetFiles(folder, "*.cbz");
-                foreach (var cbzFile in cbzFiles)
-                {
-                    var cbzFileName = Path.GetFileName(cbzFile);
-                    await MapNewMangaFile(existingManga.Id, cbzFile, cbzFileName);
-                }
+                await ScanFolder(folder);
+                return;
             }
-            else
-            {
-                // Parent manga exists - just add this file
-                if (Globals.IsDebug)
-                    Console.WriteLine($"[Scanner/ScanManually] Scanning file: {path}");
-                
-                await MapNewMangaFile(existingManga.Id, path, fileName);
-            }
+
+            // Known folder: only this one file. No folder rescan.
+            var known = await Database.GetFilesByMangaIdAsync(manga.Id);
+            await MapNewMangaFile(manga.Id, path, Path.GetFileName(path), known);
+            await FlushMaxChapter(manga.Id, known);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ERROR] [Scanner/ScanManually] {path}: {ex.Message}");
+        }
+        finally
+        {
+            ScanLock.Release();
         }
     }
 
     /// <summary>
-    /// Maps a new manga folder to AniList metadata, creates a manga record, saves it to the database, and returns the created manga.
+    /// Maps a folder to a manga and adds every unseen CBZ in it. One file-list query total.
     /// </summary>
-    /// <param name="folderPath">
-    /// The path to the folder containing the manga files.
-    /// </param>
-    /// <return>
-    /// A task that represents the asynchronous mapping operation. The task result contains the created manga, or null if no matching AniList entry is found.
-    /// </return>
+    private static async Task ScanFolder(string folder)
+    {
+        if (!Directory.Exists(folder))
+            return;
+
+        var manga = await Database.GetMangaByStoragePathAsync(folder) ?? await MapNewManga(folder);
+        if (manga is null)
+        {
+            if (Globals.IsDebug)
+                Console.WriteLine($"[Scanner/ScanFolder] Could not map manga for {folder}");
+            return;
+        }
+
+        // ONE query for the whole folder, reused for every file.
+        var known = await Database.GetFilesByMangaIdAsync(manga.Id);
+
+        var added = 0;
+        foreach (var cbz in Directory.GetFiles(folder, "*.cbz"))
+        {
+            if (await MapNewMangaFile(manga.Id, cbz, Path.GetFileName(cbz), known))
+                added++;
+        }
+
+        await FlushMaxChapter(manga.Id, known);
+
+        if (Globals.IsDebug)
+            Console.WriteLine($"[Scanner/ScanFolder] {manga.Title}: {added} new, {known.Count} total");
+    }
+
+    /// <summary>
+    /// Looks up AniList metadata for a folder and creates the manga record.
+    /// </summary>
     private static async Task<Manga?> MapNewManga(string folderPath)
     {
-        if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/MapNewManga] Scanning folder: {folderPath}");
-        
         var folderName = Path.GetFileName(folderPath);
-        
-        // Search AniList for this manga
+
         var media = await AniListService.SearchMangaAsync(folderName);
         if (media == null)
         {
             if (Globals.IsDebug)
-                Console.WriteLine($"[Scanner/MapNewManga] Warning: Could not find '{folderName}' on AniList");
+                Console.WriteLine($"[Scanner/MapNewManga] '{folderName}' not found on AniList");
             return null;
         }
 
-        // Get staff information
         var staffList = await media.GetStaffAsync();
         var author = staffList.Data
-            .FirstOrDefault(s => s.Role.ToLower() == "author" || s.Role.ToLower() == "creator")
+            .FirstOrDefault(s => s.Role.Equals("author", StringComparison.OrdinalIgnoreCase)
+                              || s.Role.Equals("creator", StringComparison.OrdinalIgnoreCase))
             ?.Staff;
 
-        // Create manga object
         var manga = new Manga
         {
             Id = media.Id,
@@ -198,62 +148,40 @@ public static class StorageScanner
             IsAdult = media.IsAdult
         };
 
-        // Save to database
         await Database.UpsertMangaAsync(manga);
-        
+
         if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/MapNewManga] Added new manga: {manga.Title}");
-        
+            Console.WriteLine($"[Scanner/MapNewManga] Added manga: {manga.Title}");
+
         return manga;
     }
 
     /// <summary>
-    /// Maps a newly discovered CBZ manga file to the specified manga by extracting its chapter number and adding it to the database when it does not already exist.
+    /// Adds a CBZ if it is not already in the supplied cache. Performs no reads.
     /// </summary>
-    /// <param name="mangaId">
-    /// The identifier of the manga to associate with the discovered file.
-    /// </param>
-    /// <param name="fullPath">
-    /// The full file system path to the CBZ file.
-    /// </param>
-    /// <param name="fileName">
-    /// The name of the CBZ file used to parse the chapter number.
-    /// </param>
-    /// <return>
-    /// A task that represents the asynchronous file mapping operation.
-    /// </return>
-    private static async Task MapNewMangaFile(int mangaId, string fullPath, string fileName)
+    private static async Task<bool> MapNewMangaFile(
+        int mangaId, string fullPath, string fileName, List<MangaFile> known)
     {
-        if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/MapNewMangaFile] Scanning file: {fullPath}");
-        
-        // Extract chapter number from filename
         var match = ChapterRegex.Match(fileName);
         if (!match.Success)
         {
             if (Globals.IsDebug)
-                Console.WriteLine($"[Scanner/MapNewMangaFile] Warning: Could not parse chapter number from {fileName}");
-            return;
+                Console.WriteLine($"[Scanner/MapNewMangaFile] No chapter number in {fileName}");
+            return false;
         }
 
-        var chapterNumber = float.Parse(match.Groups[1].Value);
-        
-        // Check if this chapter already exists
-        var existingFiles = await Database.GetFilesByMangaIdAsync(mangaId);
-        var existingFile = existingFiles.FirstOrDefault(f => f.ChapterNumber == chapterNumber);
-        
-        if (existingFile != null)
-        {
-            // File already exists, skip
-            if (Globals.IsDebug)
-                Console.WriteLine($"[Scanner/MapNewMangaFile] Skipping existing file: {fullPath}");
-            return;
-        }
+        if (!float.TryParse(match.Groups[1].Value, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var chapterNumber))
+            return false;
 
-        // Get file info
+        if (known.Any(f => Math.Abs(f.ChapterNumber - chapterNumber) < 0.001f
+                        || f.FilePath == fullPath))
+            return false;
+
         var fileInfo = new FileInfo(fullPath);
-        
-        // Create new file entry
+        if (!fileInfo.Exists)
+            return false;
+
         var mangaFile = new MangaFile
         {
             MangaId = mangaId,
@@ -261,16 +189,26 @@ public static class StorageScanner
             FilePath = fullPath,
             LastModified = fileInfo.LastWriteTimeUtc
         };
-        
-        await Database.UpdateMangaChapterAsync(mangaId,mangaFile.ChapterNumber);
-        
-        if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/MapNewMangaFile] Adding new file: {mangaFile.FilePath} to Database.");
 
-        // Save to database
         await Database.UpsertFileAsync(mangaFile);
-        
+
+        // Keep the cache current so later files in the same batch see it.
+        known.Add(mangaFile);
+
         if (Globals.IsDebug)
-            Console.WriteLine($"[Scanner/MapNewMangaFile] Added file {mangaFile.FilePath} to Database.");
+            Console.WriteLine($"[Scanner/MapNewMangaFile] Added {fileName} (ch {chapterNumber})");
+
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the highest known chapter once per scan instead of once per file.
+    /// </summary>
+    private static async Task FlushMaxChapter(int mangaId, List<MangaFile> known)
+    {
+        if (known.Count == 0)
+            return;
+
+        await Database.UpdateMangaChapterAsync(mangaId, known.Max(f => f.ChapterNumber));
     }
 }

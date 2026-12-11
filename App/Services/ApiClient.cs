@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.Maui.Storage;
 
 namespace RakuHon;
 
@@ -47,15 +53,25 @@ public static class ApiClient
     /// <return><c>true</c> if registration is allowed; otherwise, <c>false</c>.</return>
     public static async Task<int> RegistrationAllowedAsync()
     {
-        var result = await SendAsync<int>(
-            HttpMethod.Get, "auth/check", null, false);
-
-        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        Log.Info("[ApiClient] Checking registration allowed");
+        try
         {
+            var result = await SendAsync<int>(
+                HttpMethod.Get, "auth/check", null, false);
+
+            if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+            {
+                Log.Error("[ApiClient] Registration allowed check failed: " + result.Error.Message);
+                return -1;
+            }
+            
+            Log.Info($"[ApiClient] Registration said {(result.Value == 0 ? "New User" : "Register")}");
+            return result.Value;
+        } catch (Exception e)
+        {
+            Log.Error("[ApiClient] Registration allowed check failed: " + e.Message);
             return -1;
         }
-
-        return result.Value;
     }
 
     /// <summary>Registers a new user account and saves the authenticated session when registration succeeds.</summary>
@@ -65,18 +81,19 @@ public static class ApiClient
     /// <return><c>true</c> if registration succeeds and the session is saved; otherwise, <c>false</c>.</return>
     public static async Task<bool> RegisterAsync(string username, string password, string inviteCode = "")
     {
+        Log.Info("[ApiClient] Registering new user");
         var result = await SendAsync<LoginResponse>(
             HttpMethod.Post, "auth/register", new RegisterRequest(username, password, inviteCode), auth: false);
 
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(result.Error.Message);
+            Log.Error(result.Error.Message);
             return false;
         }
 
         if (result.Value is null)
         {
-            Globals.RaiseError("Registration API returned null.");
+            Log.Error("Registration API returned null.");
             return false;
         }
 
@@ -90,18 +107,19 @@ public static class ApiClient
     /// <returns>A task that returns the login response result, including the access token on success or an API error on failure.</returns>
     public static async Task<ApiResult<LoginResponse>> LoginAsync(string username, string password)
     {
+        Log.Info("[ApiClient] Logging in");
         var result = await SendAsync<LoginResponse>(
             HttpMethod.Post, "auth/login", new LoginRequest(username, password), auth: false);
 
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(result.Error.Message);
+            Log.Error("Login Error: " + result.Error.Message);
             return result;
         }
 
         if (result.Value is null)
         {
-            Globals.RaiseError("Login API returned null.");
+            Log.Error("Login API returned null.");
             return result;
         }
         
@@ -113,12 +131,13 @@ public static class ApiClient
     /// <return><c>true</c> if the account is deleted successfully; otherwise, <c>false</c>.</return>
     public static async Task<bool> DeleteAccountAsync()
     {
+        Log.Info("[ApiClient] Deleting account");
         var result = await SendAsync<bool>(
             HttpMethod.Delete, "account/delete", null);
 
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(result.Error.Message);
+            Log.Error(result.Error.Message);
             return false;
         }
 
@@ -129,12 +148,13 @@ public static class ApiClient
     /// <return><c>true</c> if the account is updated successfully; otherwise, <c>false</c>.</return>
     public static async Task<bool> UpdatePasswordAsync(string password)
     {
+        Log.Info("[ApiClient] Updating password");
         var result = await SendAsync<bool>(
             HttpMethod.Patch, "account/update", password);
 
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(result.Error.Message);
+            Log.Error(result.Error.Message);
             return false;
         }
 
@@ -145,6 +165,7 @@ public static class ApiClient
     /// <returns>A task that completes with the login result, including a login response on success or an API error when saved credentials are missing or authentication fails.</returns>
     public static async Task<ApiResult<LoginResponse>> TryAutoLoginAsync()
     {
+        Log.Info("[ApiClient] Attempting auto-login");
         var user = SettingsService.UserName;
         var pass = await SecStorage.GetUserPasswordAsync();
         
@@ -152,7 +173,7 @@ public static class ApiClient
         {
             await SecStorage.ClearAuthTokenAsync();
             IsAuthenticated = false;
-            Globals.RaiseError("No saved credentials.");
+            Log.Error("No saved credentials.");
             return new ApiResult<LoginResponse>(null, new ApiError("No saved credentials."));
         }
 
@@ -160,13 +181,13 @@ public static class ApiClient
         
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
-            Globals.RaiseError(result.Error.Message);
+            Log.Error("Login failed: " + result.Error.Message);
             return new ApiResult<LoginResponse>(null, new ApiError(result.Error.Message));
         }
         
         if (result.Value is null)
         {
-            Globals.RaiseError("Login API returned null.");
+            Log.Error("Login API returned null.");
             return new ApiResult<LoginResponse>(null, new ApiError("Login API returned null."));
         }
         
@@ -181,6 +202,7 @@ public static class ApiClient
     /// <returns>A task that represents the asynchronous save operation.</returns>
     private static async Task SaveSessionAsync(string username, string password, string token)
     {
+        Log.Info($"Saving session for {username} / PW: {password} / TOKEN: {token}");
         SettingsService.UserName = username;
         await SecStorage.SetUserPasswordAsync(password);
         await SecStorage.SetAuthTokenAsync(token);
@@ -194,10 +216,18 @@ public static class ApiClient
     public static async Task<List<Manga>> GetLibraryAsync()
     {
         var result = await SendAsync<List<Manga>>(HttpMethod.Get, "library", null);
+
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        {
+            Log.Error("[API] Failed to retrieve library: " + result.Error.Message);
+            return new List<Manga>();
+        }
         
-        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return new List<Manga>();
-        
-        if (result.Value is null) return new List<Manga>();
+        if (result.Value is null)
+        {
+            Log.Error("[API] Failed to retrieve library: Received null value.");
+            return new List<Manga>();
+        }
         
         return result.Value;
     }
@@ -207,10 +237,18 @@ public static class ApiClient
     public static async Task<List<LibraryEntry>> GetLibraryEntriesAsync()
     {
         var result = await SendAsync<List<LibraryEntry>>(HttpMethod.Get, "library/entries", null);
+
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        {
+            Log.Error("[API] Failed to retrieve library entries: " + result.Error.Message);
+            return new List<LibraryEntry>();
+        }
         
-        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return new List<LibraryEntry>();
-        
-        if (result.Value is null) return new List<LibraryEntry>();
+        if (result.Value is null)
+        {
+            Log.Error("[API] Failed to retrieve library entries: Received null value.");
+            return new List<LibraryEntry>();
+        }
         
         return result.Value;
     }
@@ -220,8 +258,12 @@ public static class ApiClient
     public static async Task<bool> RescanLibrary()
     {
         var result = await SendAsync<bool>(HttpMethod.Patch, "library/rescan", null);
-        
-        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return false;
+
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        {
+            Log.Error("[API] Failed to request library rescan: " + result.Error.Message);
+            return false;
+        }
         
         return result.Value;
     }
@@ -247,7 +289,11 @@ public static class ApiClient
         var result = await SendAsync<MessageResponse>(
             HttpMethod.Patch, $"manga/progress/{mangaId}", request);
         
-        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message)) return false;
+        if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        {
+            Log.Error("[API] Failed to update progress: " + result.Error.Message);
+            return false;
+        }
         
         return true;
     }
@@ -256,14 +302,15 @@ public static class ApiClient
     /// <param name="mangaId">The identifier of the manga containing the chapter.</param>
     /// <param name="chapter">The chapter number to download.</param>
     /// <returns>An API result containing the cached file path, or null if the download fails or no server is configured.</returns>
-    public static async Task<ApiResult<string>?> DownloadChapterAsync(
+    public static async Task<string> DownloadChapterAsync(
         int mangaId, int chapter)
     {
         if (_http is null)
         {
-            Globals.RaiseError("No server configured.");
-            return null;
+            Initialize();
         }
+        
+        Retry:
 
         try
         {
@@ -280,33 +327,46 @@ public static class ApiClient
             }
             catch (Exception ex )
             {
-                Globals.RaiseError("[Internal / DownloadApi] Json Deserialization failed: " + ex.Message);
-                return null;
+                Log.Error("[Internal / DownloadApi] Json Deserialization failed: " + ex.Message);
+                return "";
             }
             
             if (result is null)
             {
-                Globals.RaiseError("[Internal / DownloadApi] Download returned empty response...");
-                return null;
+                Log.Error("[Internal / DownloadApi] Download returned empty response...");
+                return "";
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 if (result.Error is null)
                 {
-                    Globals.RaiseError("[Internal] Download API failed: " + response.StatusCode);
-                    return null;
+                    Log.Error("[Internal] Download API failed: " + response.StatusCode);
+                    return "";
                 }
 
                 var error = result.Error;
+
+                if (response.StatusCode is HttpStatusCode.Unauthorized)
+                {
+                    Log.Error("[DownloadChapters] Unautharized, trying to relogin...");
+                    var res = await LoginAsync(SettingsService.UserName, await SecStorage.GetUserPasswordAsync());
+                    if (res.Error is not null)
+                    {
+                        Log.Error("[DownloadChapters] Failed to relogin, returning null...");
+                        return "";
+                    }
+                    goto Retry;
+                }
+                
                 if (string.IsNullOrWhiteSpace(error.Message))
                 {
-                    Globals.RaiseError("[Internal] Download API failed: " + response.StatusCode);
-                    return null;
+                    Log.Error("[DownloadChapters] Download API failed: " + response.StatusCode);
+                    return "";
                 }
                     
-                Globals.RaiseError($"Download failed: {error.Message}");
-                return null;
+                Log.Error($"[DownloadChapters] Download failed: {error.Message}");
+                return "";
             }
             
             var downloadPath = Path.Combine(FileSystem.CacheDirectory, $"manga_{mangaId}_chapter_{chapter}.cbz");
@@ -322,14 +382,13 @@ public static class ApiClient
                 await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
             }
             
-            return new ApiResult<string>(downloadPath);
+            return downloadPath;
         }
         catch (Exception ex)
         {
-            Globals.RaiseError($"Download failed ({ex.Message})");
+            Log.Error($"Download failed ({ex.Message})");
+            return "";
         }
-
-        return null;
     }
 
     // Internals
@@ -340,8 +399,31 @@ public static class ApiClient
     private static async Task ApplyAuthAsync(HttpRequestMessage request)
     {
         var token = await SecStorage.GetAuthTokenAsync();
-        if (!string.IsNullOrEmpty(token))
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (string.IsNullOrEmpty(token))
+        {
+            Log.Error("[API] No auth token in secure storage — sending anonymous request.");
+            return;
+        }
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+    
+    /// <summary>
+    /// Fires a request to the API to automatically reauthenticate the user.
+    /// </summary>
+    /// <returns>A bool if the reauthentication was successful.</returns>
+    private static async Task<bool> ReauthenticateAsync()
+    {
+        var user = SettingsService.UserName;
+        var pass = await SecStorage.GetUserPasswordAsync();
+
+        if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+            return false;
+
+        var res = await LoginAsync(user, pass);
+        return res.Error is null
+               && res.Value is not null
+               && !string.IsNullOrEmpty(res.Value.AccessToken);
     }
 
     /// <summary>Sends a request to the API and returns the response as a result wrapper.</summary>
@@ -355,85 +437,82 @@ public static class ApiClient
         bool auth = true)
     {
         if (_http is null)
-            return new ApiResult<T>(default, new ApiError("No server configured."));
+            Initialize();
 
-        try
+        if (_http is null)
+            return new ApiResult<T>(default, new ApiError("[Internal] HTTP client is null."));
+
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            using var request = new HttpRequestMessage(method, endpoint);
-
-            if (body is not null)
-                request.Content = JsonContent.Create(body, options: Json);
-
-            if (auth)
-                await ApplyAuthAsync(request);
-
-            using var response = await _http.SendAsync(request);
-
-            // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
-            var raw = await response.Content.ReadAsStringAsync();
-            ApiResult<T>? result;
             try
             {
-                result = JsonSerializer.Deserialize<ApiResult<T>>(raw, Json);
+                using var request = new HttpRequestMessage(method, endpoint);
+
+                if (body is not null)
+                    request.Content = JsonContent.Create(body, options: Json);
+
+                if (auth)
+                    await ApplyAuthAsync(request);
+
+                using var response = await _http.SendAsync(request);
+
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    Log.Error($"[API] 401 on {endpoint}. WWW-Authenticate: {response.Headers.WwwAuthenticate}");
+
+                    // auth == false means this IS the login/register call — never recurse into it.
+                    if (auth && attempt == 0 && await ReauthenticateAsync())
+                    {
+                        Log.Info($"[API] Re-authenticated, retrying {endpoint}.");
+                        continue;
+                    }
+
+                    Globals.RaiseError("Login to API failed, please re-login.");
+                    return new ApiResult<T>(default, new ApiError("Unauthorized."));
+                }
+
+                var raw = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                    return new ApiResult<T>(default,
+                        new ApiError($"{(int)response.StatusCode} {response.StatusCode}: {raw}"));
+
+                ApiResult<T>? result;
+                try
+                {
+                    result = JsonSerializer.Deserialize<ApiResult<T>>(raw, Json);
+                }
+                catch (Exception ex)
+                {
+                    return new ApiResult<T>(default, new ApiError("Json Deserialization failed: " + ex.Message));
+                }
+
+                return result ?? new ApiResult<T>(default, new ApiError("Json Deserialization failed."));
             }
             catch (Exception ex)
             {
-                return new ApiResult<T>(default, new ApiError("[Internal] Json Deserialization failed: " + ex.Message));
+                return new ApiResult<T>(default, new ApiError("[Exception] " + ex.Message));
             }
-            
-            if (result is null)
-            {
-                return new ApiResult<T>(default, new ApiError("[Internal] Json Deserialization failed (response null)"));
-            }
+        }
 
-            if (response.IsSuccessStatusCode)
-            {
-                // Edgecase handling
-                if (result.Error != null && !string.IsNullOrEmpty(result.Error.Message))
-                    Globals.RaiseError("[WARN] Api Status OK, but error present: " + result.Error.Message);
-                
-                // Everything is as expected, return the result result.
-                return result;
-            }
-            
-            if (!response.IsSuccessStatusCode)
-            {
-                // Edgecase handling
-                // API error, but also no error message in the response.
-                if (result.Error == null || string.IsNullOrEmpty(result.Error.Message))
-                {
-                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                    {
-                        if (auth)
-                        {
-                            await SecStorage.ClearAuthTokenAsync();
-                            IsAuthenticated = false;
-                        }
-                        return new ApiResult<T>(default, new ApiError("Invalid credentials or session expired."));
-                    }
-                
-                    return new ApiResult<T>(default, new ApiError(response.StatusCode.ToString()));
-                }
-                
-                // Display the error message.
-                return new ApiResult<T>(default, new ApiError(result.Error.Message));
-            }
-            
-            // Fallback 
-            return new ApiResult<T>(default, new ApiError("Something went wrong processing the request"));
-        }
-        catch (Exception ex)
-        {
-            return new ApiResult<T>(default, new ApiError("[Exception] " + ex.Message));
-        }
+        return new ApiResult<T>(default, new ApiError("Unauthorized."));
     }
     
     public static async Task<string> TestApi(string url)
     {
         HttpClient http;
+        
+        Log.Info("Testing API at: " + url);
+
+        if (Connectivity.NetworkAccess is not NetworkAccess.Internet)
+        {
+            Log.Error("No internet connection");
+            return string.Empty;
+        }
             
         if (!string.IsNullOrWhiteSpace(url))
         {
+            Log.Info("Creating HTTP client");
             http = new HttpClient
             {
                 BaseAddress = new Uri(url.TrimEnd('/') + "/"),
@@ -442,14 +521,18 @@ public static class ApiClient
         }
         else
         {
-            return "Server URL cannot be empty.";
+            Log.Error("Invalid URL");
+            return string.Empty;
         }
             
         var result = await http.GetAsync("health");
+        
+        Log.Info($"[TestApi] Server response: {result.StatusCode.ToString()}");
             
         if (!result.IsSuccessStatusCode)
         {
-            return "Server is not responding. Is the server running / reachable and the URL correct?";
+            Log.Error($"[TestApi] Server Error: {result.StatusCode}");
+            return string.Empty;
         }
             
         return "OK";

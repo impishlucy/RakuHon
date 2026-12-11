@@ -18,15 +18,28 @@ public class AppPage : ContentPage
     public AppPage()
     {
         _swipeBack = new SwipeGestureRecognizer { Direction = SwipeDirection.Right, Threshold = 100 };
-        _swipeBack.Swiped += async (_, _) => await GoBackAsync();
+        _swipeBack.Swiped += (_, _) => GoBackAsync();
 
         // Build the tree ONCE, up front. This is what was missing.
         _root.Children.Add(_safe);
+        Content = _root;
+        Log.Info($"[AppPage] Content set to {_root.GetType().Name}");
 
         ChildAdded += OnContentChildAdded;
 
-        // No ApplyUiSettings() here — it calls a virtual method before
-        // derived fields exist. OnAppearing handles it.
+        //Only subscribe to events once
+        if (!Globals.AppThemeChanged)
+        {
+            Log.Info("[AppPage] Subscribing to UIChanged and RequestedThemeChanged events");
+            SettingsService.UIChanged += ApplyUiSettings;
+
+            if (Application.Current is { } app)
+                app.RequestedThemeChanged += OnThemeChanged;
+            
+            Globals.AppThemeChanged = true;
+        }
+
+        ApplyUiSettings();
     }
 
     void OnContentChildAdded(object? sender, ElementEventArgs e)
@@ -54,18 +67,7 @@ public class AppPage : ContentPage
             _wrapping = false;
         }
     }
-
-    protected override void OnAppearing()
-    {
-        base.OnAppearing();
-        SettingsService.UIChanged += ApplyUiSettings;
-
-        if (Application.Current is { } app)
-            app.RequestedThemeChanged += OnThemeChanged;
-
-        ApplyUiSettings();
-    }
-
+    
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
@@ -82,18 +84,17 @@ public class AppPage : ContentPage
 
     void ApplyUiSettings()
     {
-        bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool dark = SettingsService.Theme == AppTheme.Dark;
 
         Shell.SetPresentationMode(this, dark
             ? PresentationMode.Animated
             : PresentationMode.NotAnimated);
 
-        bool extend = SettingsService.ExtendBehindNotch;
+        bool extend = true;
         SafeAreaEdges = extend ? SafeAreaEdges.None : SafeAreaEdges.All;
         _safe.SafeAreaEdges = extend ? SafeAreaEdges.All : SafeAreaEdges.None;
 
-        bool swipe = SettingsService.AllowSwipeBack && dark
-                     && (DeviceInfo.Platform == DevicePlatform.Android || DeviceInfo.Platform == DevicePlatform.iOS);
+        bool swipe = true;
 
         bool has = _root.GestureRecognizers.Contains(_swipeBack);
         if (swipe && !has) _root.GestureRecognizers.Add(_swipeBack);
@@ -102,9 +103,9 @@ public class AppPage : ContentPage
         OnUiSettingsApplied();
     }
 
-    async Task GoBackAsync()
+    void GoBackAsync()
     {
-        Globals.ChangePage(null, false, true);
+        Globals.ChangePage(new AppPage(), false, true);
     }
 
     /// Adds the floating back button as an overlay on top of the content.
@@ -146,7 +147,7 @@ public class AppPage : ContentPage
         SemanticProperties.SetDescription(button, "Go back");
 
         var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await GoBackAsync();
+        tap.Tapped +=  (_, _) => GoBackAsync();
         button.GestureRecognizers.Add(tap);
 
         return button;

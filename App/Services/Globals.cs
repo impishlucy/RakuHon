@@ -1,5 +1,4 @@
 global using AniObject = Kavita.AniListNet.Objects;
-global using AniList = Kavita.AniListNet.Objects;
 using RakuHon;
 using SecureStorage = Microsoft.Maui.Storage.SecureStorage;
 
@@ -8,8 +7,17 @@ using SecureStorage = Microsoft.Maui.Storage.SecureStorage;
 /// </summary>
 public static class Globals
 {
-    private static Type? _currentPage;
-    private static bool wantClose;
+    private static bool quitApp;
+
+    /// <summary>
+    /// Navigation history. Pushed on forward navigation, popped on go back.
+    /// </summary>
+    private static readonly Stack<AppPage> History = new();
+
+    /// <summary>
+    /// A reference to the current page.
+    /// </summary>
+    public static AppPage CurrentPage = new();
 
     /// <summary>
     /// Occurs when an application-wide error message is reported.
@@ -19,7 +27,9 @@ public static class Globals
     /// <summary>
     /// Represents the current instance of the AppShell class.
     /// </summary>
-    public static AppShell currentAppShell;
+    public static AppShell? currentAppShell;
+
+    public static bool AppThemeChanged = false;
 
     /// <summary>
     /// Raises an application-wide error notification with the specified message.
@@ -45,64 +55,79 @@ public static class Globals
                && uri.Scheme == Uri.UriSchemeHttps;
     }
     
-        // Override the current page
-
-        public static void SetPage(Type pageType)
+    // Override the current page
+    public static void SetPage(AppPage page)
     {
-        var route = pageType.Name;
-        ChangePage(pageType, true);
+        Log.Info($"Overriting Current Page to {page.GetType().Name}");
+        ChangePage(page, true);
     }
 
     // For pages that should have a back button:
-
-    public static void PushPage(Type pageType)
+    public static void PushPage(AppPage page)
     {
-        var route = pageType.Name;
-        ChangePage(pageType);
+        Log.Info($"Adding {page.GetType().Name} to Stack");
+        ChangePage(page);
     }
 
     // Shell caches the realized page. Null it or the new template is ignored.
 
-    public static void ChangePage(Type pageType, bool replace = false, bool goBack = true)
+    public static void ChangePage(AppPage page, bool replace = false, bool goBack = false)
     {
-        if (goBack && _currentPage is not null)
-        {
-            pageType = _currentPage;
-            _currentPage = null;
-            wantClose = false;
-        }
-        else if (goBack && !wantClose && _currentPage is null)
-        {
-            // User maybe wants to close the app
-            Globals.RaiseError("Go back twice to exit.");
-            wantClose = true;
-        }
-        else if (goBack && wantClose && _currentPage is null)
-        {
-            // Try to close the App
-            Application.Current?.Quit();
-        }
-        
-        wantClose = false;
-        
-        Log.Info($"[ChangePage] Change to -> {pageType.Name}");
-
         MainThread.BeginInvokeOnMainThread(() =>
         {
             try
             {
-                if (Activator.CreateInstance(pageType) is not Page page)
+                if (goBack)
                 {
-                    Log.Error($"[ChangePage] {pageType.Name} is NOT a Page - Shell cannot render it");
-                    return;
+                    if (History.Count > 0)
+                    {
+                        // Pop removes the entry we are returning to, so it cannot be visited twice.
+                        page = History.Pop();
+                        quitApp = false;
+                    }
+                    else
+                    {
+                        // Nothing left to go back to. Stay put, warn once, quit on the second attempt.
+                        if (quitApp)
+                        {
+                            Application.Current?.Quit();
+                            return;
+                        }
+
+                        page = CurrentPage;
+                        quitApp = true;
+                    }
+                }
+                else
+                {
+                    quitApp = false;
+
+                    if (replace)
+                    {
+                        History.Clear();
+                    }
+                    else if (CurrentPage.GetType() != typeof(AppPage))
+                    {
+                        // Never record the bare placeholder page, it is not a real destination.
+                        History.Push(CurrentPage);
+                    }
                 }
 
-                currentAppShell.LoadPage.Content = page;
-                _currentPage = pageType;
+                Log.Info($"[ChangePage] Old Page {CurrentPage.GetType().Name} // New Page: {page.GetType().Name} // History {History.Count}");
 
-                if (replace) _currentPage = null;
+                CurrentPage = page;
+
+                currentAppShell?.Content.Content = page;
+
+                if (replace)
+                {
+                    Log.Info($"[ChangePage] Replaced with {page.GetType().Name}");
+                }
                 
-                Log.Info($"[ChangePage] Done -> {pageType.Name}");
+                if (quitApp)
+                {
+                    RaiseError("Go back again to quit.");
+                }
             }
             catch (Exception ex)
             {
@@ -117,6 +142,8 @@ public static class Globals
     public static void LogoutUser()
     {
         ApiClient.IsAuthenticated = false;
+        History.Clear();
+        quitApp = false;
         Storage.ClearAllFilesAsync();
         SecureStorage.RemoveAll();
         Preferences.Clear();

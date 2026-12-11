@@ -1,3 +1,6 @@
+using System;
+using Microsoft.Maui.ApplicationModel;
+
 namespace RakuHon;
 
 public partial class SetupStyle
@@ -19,14 +22,14 @@ public partial class SetupStyle
         GoToUISetup();
     }
 
-    private async void GoToUISetup()
+    private void GoToUISetup()
     {
         try
         {
             Log.Info("[SetupStyle] GoToUISetup start");
             DarkButton.IsEnabled = false;
             LightButton.IsEnabled = false;
-            Globals.PushPage(typeof(SetupUI));
+            Globals.PushPage(new SetupServer());
             Log.Info("[SetupStyle] GoToUISetup should've send user to SetupUI Page.");
         }
         catch (Exception ex)

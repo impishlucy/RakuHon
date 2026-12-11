@@ -8,15 +8,22 @@ public partial class Template
         Loaded += OnLoaded;
     }
 
-    void OnLoaded(object? sender, EventArgs e)
+    async void OnLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnLoaded;
         if (SettingsService.Theme == AppTheme.Light)
         {
             CreateBackButton();
         }
-        
-        Task.Run(Boot);
+
+        try
+        {
+            await Boot();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[Template] Boot failed: " + ex.Message);
+        }
     }
     
     async Task Boot()

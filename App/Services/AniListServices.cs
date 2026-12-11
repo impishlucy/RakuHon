@@ -1,6 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Kavita.AniListNet;
 using Kavita.AniListNet.Objects;
 using Kavita.AniListNet.Parameters;
+using Microsoft.Maui.Networking;
 
 namespace RakuHon;
 
@@ -117,7 +123,7 @@ public static class AniListService
                         MangaId = anilistEntry.Id,
                         CurrentChapter = anilistEntry.Progress,
                         CurrentPage = 0,
-                        Score = (int?)anilistEntry.Score,
+                        Score = anilistEntry.Score,
                         Status = anilistEntry.Status,
                         StartedAt = DateTime.UtcNow,
                         LastReadAt = DateTime.UtcNow

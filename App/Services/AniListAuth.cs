@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using Kavita.AniListNet;
+using Microsoft.Maui.Authentication;
 
 namespace RakuHon;
 

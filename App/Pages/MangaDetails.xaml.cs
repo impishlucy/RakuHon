@@ -1,3 +1,7 @@
+using System;
+using System.Threading.Tasks;
+using Microsoft.Maui.ApplicationModel;
+
 namespace RakuHon;
 
 public partial class MangaDetails
@@ -10,15 +14,22 @@ public partial class MangaDetails
         Loaded += OnLoaded;
     }
 
-    void OnLoaded(object? sender, EventArgs e)
+    async void OnLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnLoaded;
         if (SettingsService.Theme == AppTheme.Light)
         {
             CreateBackButton();
         }
-        
-        Task.Run(Boot);
+
+        try
+        {
+            await Boot();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[MangaDetails] Boot failed: " + ex.Message);
+        }
     }
     
     async Task Boot()

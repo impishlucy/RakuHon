@@ -8,8 +8,6 @@
 
     <Grid RowDefinitions="Auto,*">
         <VerticalStackLayout Grid.Row="1"
-                             VerticalOptions="Center"
-                             HorizontalOptions="Center"
                              Spacing="10">
             
         </VerticalStackLayout>

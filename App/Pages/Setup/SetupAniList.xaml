@@ -8,10 +8,8 @@
 
     <Grid RowDefinitions="Auto,*">
         <VerticalStackLayout Grid.Row="1"
-                             VerticalOptions="Center"
-                             HorizontalOptions="Center"
                              Spacing="50">
-            <Label x:Key="Headline" Text="Connect AniList Account"/>
+            <Label Style="{StaticResource Headline}" Text="Connect AniList Account"/>
             <Button x:Name="Login" Text="Login with Browser" Clicked="TryAniListLogin"/>
             <Button x:Name="SkipLogin" Text="Skip" Clicked="Skip"/>
         </VerticalStackLayout>

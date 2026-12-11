@@ -1,5 +1,4 @@
-﻿
-using System.Diagnostics;
+﻿using Microsoft.Maui.Controls.Shapes;
 
 namespace RakuHon;
 
@@ -8,27 +7,35 @@ public partial class AppShell
     private Border? _toast;
     private CancellationTokenSource? _toastCts;
 
+    public ShellContent Content
+    {
+        get => LoadPage;
+    }
+
     public AppShell()
     {
         InitializeComponent();
 
-        Globals.currentAppShell = this;
-        
-        // Set up Routing.
-        Routing.RegisterRoute(nameof(SetupAccount), typeof(SetupAccount));
-        Routing.RegisterRoute(nameof(SetupAniList), typeof(SetupAniList));
-        Routing.RegisterRoute(nameof(SetupServer), typeof(SetupServer));
-        Routing.RegisterRoute(nameof(SetupStyle), typeof(SetupStyle));
-        Routing.RegisterRoute(nameof(SetupUI), typeof(SetupUI));
-        Routing.RegisterRoute(nameof(Library), typeof(Library));
-        Routing.RegisterRoute(nameof(MangaDetails), typeof(MangaDetails));
-        Routing.RegisterRoute(nameof(Settings), typeof(Settings));
-        Routing.RegisterRoute(nameof(ModernReader), typeof(ModernReader));
-        Routing.RegisterRoute(nameof(LightReader), typeof(LightReader));
-        
-        // Listen to Events.
-        Globals.Error += ShowErrorToast;
-        Loaded += OnLoaded;
+        if (Globals.currentAppShell is null)
+        {
+            Log.Error($"[Boot] Running AppShell code ONCE");
+            Globals.currentAppShell = this;
+
+            // Set up Routing.
+            Routing.RegisterRoute(nameof(SetupAccount), typeof(SetupAccount));
+            Routing.RegisterRoute(nameof(SetupAniList), typeof(SetupAniList));
+            Routing.RegisterRoute(nameof(SetupServer), typeof(SetupServer));
+            Routing.RegisterRoute(nameof(SetupStyle), typeof(SetupStyle));
+            Routing.RegisterRoute(nameof(Library), typeof(Library));
+            Routing.RegisterRoute(nameof(MangaDetails), typeof(MangaDetails));
+            Routing.RegisterRoute(nameof(Settings), typeof(Settings));
+            Routing.RegisterRoute(nameof(ModernReader), typeof(ModernReader));
+            Routing.RegisterRoute(nameof(LightReader), typeof(LightReader));
+
+            // Listen to Events.
+            Globals.Error += ShowErrorToast;
+            Loaded += OnLoaded;
+        }
     }
 
     void OnLoaded(object? sender, EventArgs e)
@@ -54,7 +61,7 @@ public partial class AppShell
                 {
                     Log.Info("[Boot] no user -> logout + setup");
                     Globals.LogoutUser();
-                    Globals.SetPage(typeof(SetupStyle));
+                    Globals.SetPage(new SetupStyle());
                     return;
                 }
 
@@ -64,34 +71,20 @@ public partial class AppShell
             if (SettingsService.Theme == AppTheme.Unspecified)
             {
                 Log.Info("[Boot] theme unspecified -> setup");
-                Globals.SetPage(typeof(SetupStyle));
+                Globals.RaiseError("Theme unspecified, please setup your theme.");
+                Globals.SetPage(new SetupStyle());
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(SettingsService.ServerUrl))
             {
                 Log.Info("[Boot] no server url -> setup");
-                Globals.SetPage(typeof(SetupStyle));
+                Globals.RaiseError("No server url set, please setup your server url.");
+                Globals.SetPage(new SetupServer());
                 return;
             }
 
-            Log.Info("[Boot] testing api");
-            var api = await ApiClient.TestApi(SettingsService.ServerUrl);
-            Log.Info($"[Boot] api = {api}");
-
-            if (api != "OK")
-            {
-                Globals.SetPage(typeof(Library));
-                return;
-            }
-
-            await ApiClient.TryAutoLoginAsync();
-
-            var anilistToken = await SecStorage.GetAniListTokenAsync();
-            if (!string.IsNullOrEmpty(anilistToken))
-                await AniListService.GetClientAsync();
-
-            Globals.SetPage(typeof(Library));
+            Globals.SetPage(new Library());
         }
         catch (Exception ex)
         {
@@ -102,6 +95,8 @@ public partial class AppShell
 
     private void ShowErrorToast(string message)
     {
+        
+        Log.Info($"[Boot] Showing error toast: {message}");
         MainThread.BeginInvokeOnMainThread(async void () =>
         {
             try
@@ -113,12 +108,16 @@ public partial class AppShell
                 DetachToast();
 
                 _toastCts = new CancellationTokenSource();
+                
+                int cornerradius = SettingsService.Theme == AppTheme.Dark ? 12 : 0;
 
                 _toast = new Border
                 {
+                    Style = (Style)Application.Current!.Resources["ToastBorder"],
                     Content = new Label
                     {
                         Text = message,
+                        Style = (Style)Application.Current!.Resources["ToastLabel"],
                     }
                 };
 
@@ -132,37 +131,67 @@ public partial class AppShell
                 });
 
                 _toast.Opacity = 0;
-                _toast.TranslationY = 30;
+                _toast.TranslationY = 0;
 
                 // Shell is not a layout — put the toast in the current page's overlay grid.
-                if (CurrentPage is not AppPage host) return;
+                if ( Globals.CurrentPage is not { } host)
+                {
+                    Log.Error($"[Boot] CurrentPage is {CurrentPage.Title} and not an AppPage");
+                    return;
+                }
+                
+                Log.Info($"[Boot] Adding toast to host");
                 host.RootLayer.Children.Add(_toast);
 
-                await Task.WhenAll(
-                    _toast.FadeToAsync(1, 150),
-                    _toast.TranslateToAsync(0, 0, 150));
-
-                try
+                if (SettingsService.Theme == AppTheme.Dark)
                 {
-                    await Task.Delay(5000, _toastCts.Token);
+                    await Task.WhenAll(
+                        _toast.FadeToAsync(1),
+                        _toast.TranslateToAsync(0, -50));
+
+                    try
+                    {
+                        await Task.Delay(3000, _toastCts.Token);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error($"[Boot] Error awaiting toast: {ex}");
+                        return;
+                    }
+
+                    if (_toast is null)
+                    {
+                    
+                        Log.Error($"[Boot] Toast is null after delay");
+                        return;
+                    }
+
+                    await Task.WhenAll(
+                        _toast.FadeToAsync(0, 150),
+                        _toast.TranslateToAsync(0, 0, 150));
                 }
-                catch
+                else
                 {
-                    return;
+                    _toast.Opacity = 1;
+                    _toast.TranslationY = -50;
+                    try
+                    {
+                        await Task.Delay(3000, _toastCts.Token);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error($"[Boot] Error awaiting toast: {ex}");
+                        return;
+                    }
                 }
-
-                if (_toast is null)
-                    return;
-
-                await Task.WhenAll(
-                    _toast.FadeToAsync(0, 150),
-                    _toast.TranslateToAsync(0, 30, 150));
-
+                
+                Log.Info($"[Toast] post-fade opacity={_toast.Opacity} size={_toast.Width}x{_toast.Height}");
+                
                 DetachToast();
             }
-            catch
+            catch (Exception ex)
             {
-                // ignored
+                Log.Error($"[Boot] Error showing toast: {ex}");
             }
         });
     }
@@ -171,6 +200,7 @@ public partial class AppShell
     void DetachToast()
     {
         if (_toast is null) return;
+        Log.Info($"[Boot] Removing toast from host");
         (_toast.Parent as Layout)?.Children.Remove(_toast);
         _toast = null;
     }

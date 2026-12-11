@@ -37,7 +37,7 @@ builder.WebHost.UseUrls($"http://{ipVar}:{portVar}");
 
 Console.WriteLine($"Starting Server on http://{ipVar}:{portVar}...");
 
-
+Console.WriteLine("Starting FileServer.");
 var success = FileServer.Initialize();
 
 if (!success)
@@ -67,9 +67,6 @@ else
         Console.WriteLine("Generated and saved new JWT secret to jwt.secret");
 }
 
-string jwtIssuer = "RakuHon.Server";
-string jwtAudience = "RakuHon.App";
-
 // Configure JWT Authentication
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -77,9 +74,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = jwtIssuer,
+            ValidIssuer = Globals.JwtIssuer,
             ValidateAudience = true,
-            ValidAudience = jwtAudience,
+            ValidAudience = Globals.JwtAudience,
             ValidateLifetime = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Globals.JwtSecret)),
             ValidateIssuerSigningKey = true
@@ -124,7 +121,7 @@ var lastSweep = Stopwatch.GetTimestamp();
 
 app.Use(async (context, next) =>
 {
-    bool hasRakuHonHeader = context.Request.Headers.UserAgent.Any(u => u != null && u.Contains("Raku/Hon"));
+    bool hasRakuHonHeader = context.Request.Headers.UserAgent.Any(u => u != null && u.Contains("Raku"));
     
     if (!hasRakuHonHeader)
     {

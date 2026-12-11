@@ -71,10 +71,10 @@ public class LibraryEntry
     [Required]
     public int MangaId { get; set; }
 
-    public int CurrentChapter { get; set; }
+    public float CurrentChapter { get; set; }
     public int CurrentPage { get; set; }
 
-    public int Score { get; set; }
+    public float Score { get; set; }
 
     public AniObject.MediaEntryStatus Status { get; set; }
 

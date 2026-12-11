@@ -2,18 +2,15 @@ using System.Collections.Concurrent;
 
 namespace RakuHon.Server;
 
-/// <summary>
-/// Provides file system monitoring for the configured manga storage directory.
-/// </summary>
 public static class FileWatcher
 {
     private static FileSystemWatcher? _watcher;
     private static readonly ConcurrentQueue<(string Path, bool IsFolder, bool IsDelete)> _taskQueue = new();
     private static bool _isProcessorRunning;
 
-    /// <summary>
-    /// Starts monitoring the configured manga storage directory for file and directory creation or deletion events.
-    /// </summary>
+    // In-memory cache to strictly ignore paths we've already handled
+    private static readonly ConcurrentDictionary<string, DateTime> _processedPaths = new();
+
     public static void Start()
     {
         try
@@ -24,55 +21,41 @@ public static class FileWatcher
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
             };
 
-            // Watch for Created and Deleted events
             _watcher.Created += OnCreated;
             _watcher.Deleted += OnDeleted;
 
             _watcher.EnableRaisingEvents = true;
             Console.WriteLine("[FileWatcher] File watcher started");
 
-            // Start the background processor
             if (!_isProcessorRunning)
             {
                 _isProcessorRunning = true;
                 _ = Task.Run(ProcessQueueAsync);
             }
-            
-        } catch (Exception ex)
+        } 
+        catch (Exception ex)
         {
             Console.WriteLine($"[Error] [FileWatcher] Exception in file watcher: {ex.Message}");
         }
     }
 
-    /// <summary>
-    /// Handles file system creation events by determining whether the created path is a directory and enqueueing it for processing.
-    /// </summary>
-    /// <param name="sender">The source of the file system event.</param>
-    /// <param name="e">The event data containing the full path of the created file or directory.</param>
     private static void OnCreated(object sender, FileSystemEventArgs e)
     {
+        // If we already processed this path, ignore the OS duplicate event
+        if (_processedPaths.ContainsKey(e.FullPath)) return;
+        
         var isDirectory = Directory.Exists(e.FullPath);
         _taskQueue.Enqueue((e.FullPath, isDirectory, false));
-        
     }
 
-    /// <summary>
-    /// Handles file system deletion events by determining whether the deleted path represents a directory and enqueueing it for processing.
-    /// </summary>
-    /// <param name="sender">The source of the file system event.</param>
-    /// <param name="e">The event data containing the full path of the deleted file or directory.</param>
     private static void OnDeleted(object sender, FileSystemEventArgs e)
     {
+        if (_processedPaths.ContainsKey(e.FullPath)) return;
+        
         var isDirectory = !e.FullPath.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase);
         _taskQueue.Enqueue((e.FullPath, isDirectory, true));
     }
 
-    /// <summary>
-    /// Continuously processes queued file system changes, ordering creation and deletion tasks to keep manga storage metadata synchronized.
-    /// </summary>
-    /// <returns>
-    /// A task representing the long-running background queue processing operation.
-    /// </returns>
     private static async Task ProcessQueueAsync()
     {
         while (true)
@@ -84,8 +67,7 @@ public static class FileWatcher
             
             await Task.Delay(1000);
 
-            // Drain the queue completely into tasks
-            var itemsToProcess = new List<(string Path, bool IsFolder, bool IsDelete)>();
+            var itemsToProcess = new HashSet<(string Path, bool IsFolder, bool IsDelete)>();
             while (_taskQueue.TryDequeue(out var item))
             {
                 itemsToProcess.Add(item);
@@ -93,14 +75,31 @@ public static class FileWatcher
 
             if (itemsToProcess.Count == 0) continue;
 
-            // Sort by tasks: Folder Deletions > Folder Creations > File Deletions > File Creations
+            // Cleanup old entries from the ignore list to prevent memory leaks
+            if (_processedPaths.Count > 500)
+            {
+                var cutoff = DateTime.UtcNow.AddMinutes(-10);
+                foreach (var kvp in _processedPaths)
+                {
+                    if (kvp.Value < cutoff)
+                        _processedPaths.TryRemove(kvp.Key, out _);
+                }
+            } else if (_processedPaths.Count > 5000)
+            {
+                var cutoff = DateTime.UtcNow.AddMinutes(-1);
+                foreach (var kvp in _processedPaths)
+                {
+                    if (kvp.Value < cutoff)
+                        _processedPaths.TryRemove(kvp.Key, out _);
+                }
+            }
+
             var sortedItems = itemsToProcess
                 .OrderByDescending(x => x.IsFolder && x.IsDelete)
                 .ThenByDescending(x => x.IsFolder)
                 .ThenByDescending(x => x.IsDelete)
                 .ThenBy(x => x.Path);
 
-            // Process tasks
             foreach (var item in sortedItems)
             {
                 try
@@ -119,30 +118,38 @@ public static class FileWatcher
                 }
             }
         }
-        // ReSharper disable once FunctionNeverReturns
     }
 
-    /// <summary>
-    /// Handles a newly created file system entry by scanning the specified path for storage updates.
-    /// </summary>
-    /// <param name="path">The path of the created file or directory to scan.</param>
-    /// <returns>A task that represents the asynchronous creation handling operation.</returns>
     private static async Task HandleCreation(string path)
     {
+        // Mark path as processed immediately
+        _processedPaths[path] = DateTime.UtcNow;
+
+        // If it's a folder, pre-emptively mark all its current contents as processed.
+        // This stops the watcher from re-triggering ScanManually for every file 
+        // that was just dropped inside the folder.
+        if (Directory.Exists(path))
+        {
+            try
+            {
+                foreach (var file in Directory.GetFiles(path, "*.cbz", SearchOption.AllDirectories))
+                {
+                    _processedPaths[file] = DateTime.UtcNow;
+                }
+            }
+            catch { /* Directory might be locked or empty */ }
+        }
+
         if (Globals.IsDebug)
             Console.WriteLine($"[FileWatcher] Handling creating of: {path}");
         
         await StorageScanner.ScanManually(path);
     }
 
-    /// <summary>
-    /// Handles removal of database records associated with a deleted manga folder or CBZ file.
-    /// </summary>
-    /// <param name="path">The full path of the deleted folder or file.</param>
-    /// <param name="isFolder">true if the deleted path is a folder; false if it is a file.</param>
-    /// <returns>A task that represents the asynchronous deletion handling operation.</returns>
     private static async Task HandleDeletion(string path, bool isFolder)
     {
+        _processedPaths[path] = DateTime.UtcNow;
+        
         if (Globals.IsDebug)
             Console.WriteLine($"[FileWatcher] Handling deleting of {(isFolder ? "folder" : "file")}: {path}");
 
@@ -186,12 +193,10 @@ public static class FileWatcher
         }
     }
 
-    /// <summary>
-    /// Stops file system monitoring, clears pending watcher tasks, and releases watcher resources.
-    /// </summary>
     public static void Stop()
     {
         _taskQueue.Clear();
+        _processedPaths.Clear();
         _watcher?.Dispose();
         _watcher = null;
     }

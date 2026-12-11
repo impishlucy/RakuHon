@@ -11,11 +11,13 @@
     <Color x:Key="InkText">#F5F5F7</Color>
     <Color x:Key="InkMuted">#9A9AA8</Color>
     <Color x:Key="Accent">#8B7CFF</Color>
+    <Color x:Key="AccentTransparent">#B38B7CFF</Color>
     <Color x:Key="AccentPressed">#6C5CE7</Color>
     <Color x:Key="OnAccent">#0A0A0F</Color>
 
     <!-- Light: monochrome e-ink -->
     <Color x:Key="PaperWhite">#FFFFFF</Color>
+    <Color x:Key="TransparentWhite">#B3FFFFFF</Color>
     <Color x:Key="PaperAlt">#F0F0F0</Color>
     <Color x:Key="PaperBlack">#000000</Color>
     <Color x:Key="PaperMuted">#404040</Color>

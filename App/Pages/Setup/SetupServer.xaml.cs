@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Microsoft.Maui.Networking;
 
 namespace RakuHon;
 
@@ -25,9 +26,10 @@ public partial class SetupServer
             ServerUrl.Text = SettingsService.ServerUrl;
         }
     }
-
+    
     private async void SaveAndTestServerURL(object? sender, EventArgs e)
     {
+        Log.Info($"[ServerUrl] raw='{ServerUrl.Text}'");
         TestURLButton.IsEnabled = false;
         if (string.IsNullOrEmpty(ServerUrl.Text))
         {
@@ -68,7 +70,7 @@ public partial class SetupServer
         {
             var result = await ApiClient.TestApi(ServerUrl.Text);
         
-            if (result != "OK")
+            if (string.IsNullOrEmpty(result))
             {
                 Globals.RaiseError(result);
                 TestURLButton.IsEnabled = true;
@@ -83,7 +85,7 @@ public partial class SetupServer
         }
         
         SettingsService.ServerUrl = ServerUrl.Text;
-        Globals.PushPage(typeof(SetupAccount));
+        Globals.PushPage(new SetupAccount());
     }
 
     private void ManualSaveAndTestServerURL(object? sender, EventArgs e)

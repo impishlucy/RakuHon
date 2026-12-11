@@ -8,15 +8,15 @@
 
     <Grid RowDefinitions="Auto,*">
         <VerticalStackLayout Grid.Row="1"
-                             VerticalOptions="Center"
-                             HorizontalOptions="Center"
                              Spacing="50">
-            <Label x:Key="Headline" Text="Account"/>
-            <Entry x:Name="Username" ReturnType="Next" Placeholder="Name" MaxLength="16"/>
-            <Entry x:Name="Password" IsPassword="True" Placeholder="********" Completed="Password_OnCompleted" TextChanged="Password_OnTextChanged" MaxLength="128"/>
+            <Label Text="Account" Style="{StaticResource Headline}"/>
+            <Entry x:Name="Username" ReturnType="Next" Placeholder="Name" MaxLength="16" Completed="Password_OnCompleted"/>
+            <Entry x:Name="Password" IsPassword="True" Placeholder="********" Completed="Password_OnCompleted" MaxLength="128"/>
+            <Label Style="{StaticResource InfoSmall}" Text="Min 8 chars, Max 128. No spaces."/>
             <Entry x:Name="InviteCode" IsPassword="True" Placeholder="********" IsEnabled="False" IsVisible="False" Completed="InviteCode_OnCompleted" TextChanged="InviteCode_OnTextChanged"/>
-            <Label x:Key="InfoSmall" x:Name="InviteInfo" Text="Registering ? You need a code." IsVisible="False"/>
-            <Button x:Name="AuthButton" IsEnabled="False" Clicked="TryAuthenticate"/>
+            <Label Style="{StaticResource InfoSmall}" x:Name="InviteInfo" Text="Registering ? You need a code." IsVisible="False"/>
+            <Button x:Name="AuthButton" Text="Confirm" IsEnabled="True" IsVisible="True" Clicked="TryAuthenticate"/>
+            <Button Style="{StaticResource SettingsButton}" Text="↺" Clicked="ChangeLoginRegister"/>
         </VerticalStackLayout>
     </Grid>
 

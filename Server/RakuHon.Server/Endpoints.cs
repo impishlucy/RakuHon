@@ -27,62 +27,60 @@ public static class Endpoints
                 return Results.Forbid();
             }
             
-            return Results.Ok(canRegister);
+            return Results.Ok(new ApiResult<int>(canRegister));
         });
         
         app.MapPost("/auth/register", async (RegisterRequest request) =>
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Username and password are required")));
             }
             
             var existingUser = await Database.GetUserByUsernameAsync(request.Username);
             if (existingUser != null)
             {
-                return Results.Conflict(new ApiResult<LoginResponse>(default,
+                return Results.Conflict(new ApiResult<LoginResponse>(null,
                     new ApiError("Username already exists")));
             }
             
             if (request.Username.Length < 3 || request.Username.Length > 16)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Username must be 3-16 characters")));
             }
 
             if (request.Password.Length < 8 || request.Password.Length > 128)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Password must be 8-128 characters")));
             }
             
             if (request.Password.Any(char.IsWhiteSpace))
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Password cannot contain whitespace")));
-            }
-            
-            bool hasSpecialChar = request.Password.Any(c => !char.IsLetterOrDigit(c));
-            if (!hasSpecialChar)
-            {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
-                    new ApiError("Password must contain at least one special character")));
             }
 
             var canRegister = await Database.CanUserRegisterAsync();
             
             if (canRegister == -1)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
-                    new ApiError("Registration is currently not allowed")));
+                if (string.IsNullOrWhiteSpace(request.InviteCode))
+                {
+                    return Results.BadRequest(new ApiResult<LoginResponse>(null,
+                        new ApiError("Cannot register without invite code")));
+                }
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
+                    new ApiError("Registration is not allowed")));
             }
             
             var passwordHash = PasswordHasher.HashPassword(request.Password);
             
             if (string.IsNullOrEmpty(passwordHash))
             {
-                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                return Results.InternalServerError(new ApiResult<LoginResponse>(null,
                     new ApiError("Failed to secure password, please try again (maybe with another password).")));
             }
             
@@ -90,13 +88,13 @@ public static class Endpoints
             
             if (userId == -1)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Failed to register, invalid Invite code.")));
             }
             
             if (userId == -2)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("That invite code has expired, ask for a new one.")));
             }
             
@@ -104,7 +102,7 @@ public static class Endpoints
             
             if (token == null)
             {
-                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                return Results.InternalServerError(new ApiResult<LoginResponse>(null,
                     new ApiError("Failed to generate JWT token")));
             }
 
@@ -116,12 +114,13 @@ public static class Endpoints
             var user = await Database.GetUserByUsernameAsync(request.Username);
             if (user == null)
             {
-                return Results.NotFound();
+                return Results.Json(new ApiResult<LoginResponse>(null,
+                    new ApiError("Account not found.")));
             }
 
             if (!PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
             {
-                return Results.Json(new ApiResult<LoginResponse>(default,
+                return Results.Json(new ApiResult<LoginResponse>(null,
                     new ApiError("Invalid password")));
             }
 
@@ -129,7 +128,7 @@ public static class Endpoints
             var token = JwtTokenGenerator.GenerateToken(user.Id, user.Username);
             if (token == null)
             {
-                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                return Results.InternalServerError(new ApiResult<LoginResponse>(null,
                     new ApiError("Failed to generate JWT token")));
             }
 
@@ -139,26 +138,26 @@ public static class Endpoints
         // Account Endpoints
         app.MapPatch("/account/update", async (HttpContext context, string password) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (!userId.HasValue)
                 return Results.Unauthorized();
             
             if (password.Length < 8 || password.Length > 128)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Password must be 8-128 characters")));
             }
             
             if (password.Any(char.IsWhiteSpace))
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Password cannot contain whitespace")));
             }
             
             bool hasSpecialChar = password.Any(c => !char.IsLetterOrDigit(c));
             if (!hasSpecialChar)
             {
-                return Results.BadRequest(new ApiResult<LoginResponse>(default,
+                return Results.BadRequest(new ApiResult<LoginResponse>(null,
                     new ApiError("Password must contain at least one special character")));
             }
             
@@ -166,41 +165,43 @@ public static class Endpoints
             
             if (string.IsNullOrEmpty(passwordHash))
             {
-                return Results.InternalServerError(new ApiResult<LoginResponse>(default,
+                return Results.InternalServerError(new ApiResult<LoginResponse>(null,
                     new ApiError("Failed to secure password, please try again (maybe with another password).")));
             }
             
             await Database.UpdatePasswordAsync(userId.Value, passwordHash);
             
-            return Results.Ok();
+            return Results.Ok(new ApiResult<string>("ok"));
         }).RequireAuthorization();
         
         app.MapDelete("/account/delete{id:int}", async (HttpContext context, int id) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId == null && id != 1) //Only Self or Admin
                 return Results.Unauthorized();
             
             await Database.RemoveUserAsync(id);
-            return Results.Ok();
+            return Results.Ok(new ApiResult<string>("ok"));
         }).RequireAuthorization();
 
         app.MapPut("/account/invite", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (!userId.HasValue || userId.Value != 1) // Only allow admin to create invites
                 return Results.Unauthorized();
 
-            return Results.Ok(await Database.CreateNewInviteCodeAsync());
+            string inv = await Database.CreateNewInviteCodeAsync();
+            return Results.Ok(new ApiResult<string>(inv));
         }).RequireAuthorization();
         
         app.MapGet("/account/invites", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (!userId.HasValue || userId.Value != 1) // Only allow admin to handle invites
                 return Results.Unauthorized();
 
-            return Results.Ok(await Database.GetAllInvitesAsync());
+            var invites = await Database.GetAllInvitesAsync();
+            return Results.Ok(new ApiResult<List<RegisterCode>>(invites));
         }).RequireAuthorization();
 
         // Library endpoints
@@ -208,7 +209,7 @@ public static class Endpoints
         
         library.MapGet("", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId == null)
                 return Results.Unauthorized();
 
@@ -218,7 +219,7 @@ public static class Endpoints
         
         library.MapGet("/entries", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId == null)
                 return Results.Unauthorized();
 
@@ -228,13 +229,13 @@ public static class Endpoints
         
         library.MapPatch("/rescan", async (HttpContext context) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId is not 1)
                 return Results.Unauthorized();
 
             await AniListService.RescanMangaMetadata();
             
-            return Results.Ok();
+            return Results.Ok(new ApiResult<string>("ok"));
         });
         
         // Manga endpoints
@@ -243,7 +244,7 @@ public static class Endpoints
         
         manga.MapPatch("/progress/{mangaId:int}", async (HttpContext context, int mangaId, [FromBody] LibraryEntryRequest request) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId == null)
                 return Results.Unauthorized();
             
@@ -256,25 +257,25 @@ public static class Endpoints
                 request.Score
             );
 
-            return Results.Ok();
+            return Results.Ok(new ApiResult<string>("ok"));
         });
 
         manga.MapGet("/{id:int}/file/{chapter:float}", async (HttpContext context, int id, float chapter) =>
         {
-            var userId = await AuthMiddleware.GetUserId(context);
+            var userId = await GetUserId(context);
             if (userId == null)
                 return Results.Unauthorized();
             
             var file = await Database.GetFileByMangaAndChapterAsync(id, chapter);
             if (file == null)
             {
-                return Results.NotFound(new ApiResult<string>(default,
+                return Results.NotFound(new ApiResult<string>(null,
                     new ApiError("Chapter not found")));
             }
 
             if (!File.Exists(file.FilePath))
             {
-                return Results.NotFound(new ApiResult<string>(default,
+                return Results.NotFound(new ApiResult<string>(null,
                     new ApiError("File not found on disk")));
             }
 
@@ -286,5 +287,11 @@ public static class Endpoints
                 enableRangeProcessing: true
             );
         });
+    }
+    
+    public static Task<int?> GetUserId(HttpContext context)
+    {
+        var raw = context.User.FindFirst("userId")?.Value;
+        return Task.FromResult<int?>(int.TryParse(raw, out var userId) ? userId : null);
     }
 }

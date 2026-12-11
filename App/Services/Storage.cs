@@ -1,6 +1,3 @@
-using System.Net.Http.Json;
-using System.Text.Json;
-
 namespace RakuHon;
 
 /// <summary>
@@ -31,7 +28,7 @@ public static class Storage
     /// <param name="mangaId">The identifier of the manga.</param>
     /// <param name="chapter">The chapter number.</param>
     /// <return>The full path to the chapter CBZ file.</return>
-    public static string GetMangaFilePath(int mangaId, int chapter)
+    public static string GetMangaFilePath(int mangaId, float chapter)
     {
         return Path.Combine(MangaDirectory, mangaId.ToString(), $"chapter_{chapter}.cbz");
     }
@@ -42,7 +39,7 @@ public static class Storage
     /// <param name="mangaId">The unique identifier of the manga.</param>
     /// <param name="chapter">The chapter number.</param>
     /// <return>The full path to the cached manga chapter reading directory.</return>
-    public static string GetMangaReadingPath(int mangaId, int chapter)
+    public static string GetMangaReadingPath(int mangaId, float chapter)
     {
         return Path.Combine(FileSystem.CacheDirectory, mangaId.ToString(), chapter.ToString());
     }
@@ -113,9 +110,9 @@ public static class Storage
         }
         
         var downloadedPath = await ApiClient.DownloadChapterAsync(mangaId, chapter);
-        if (downloadedPath == null || downloadedPath.Value == null) return null;
+        if (string.IsNullOrEmpty(downloadedPath)) return null;
         
-        File.Move(downloadedPath.Value, finalPath, overwrite: true);
+        File.Move(downloadedPath, finalPath, overwrite: true);
 
         if (!fileRedownload)
         {
@@ -137,26 +134,20 @@ public static class Storage
     /// Downloads the specified manga chapter if it is not already available locally, stores it in the chapter cache, and records its file path in the database.
     /// </summary>
     /// <param name="mangaId">The unique identifier of the manga.</param>
-    /// <param name="chapter">The chapter number to download.</param>
+    /// <param name="downloadUrl">The chapter number to download.</param>
     /// <return>The local file path of the downloaded or existing chapter file, or null if the download fails.</return>
-    public static async Task<ImageSource?> TryGetMangaPreview(int mangaId, string downloadUrl)
+    public static async Task<string> TryGetMangaPreview(int mangaId, string downloadUrl)
     {
         string path = GetMangaPreviewPath();
         string imagePath = path + mangaId + ".jpg";
 
         // Try get cached image.
-        if (File.Exists(imagePath))
-        {
-            ImageSource image = ImageSource.FromFile(imagePath);
-            
-            if (image is null || image.IsEmpty) return null;
-            
-            return image;
-        }
+        if (File.Exists(imagePath)) return imagePath;
         
         // Download actual image from Anilist.
         try
         {
+            Log.Info($"[MangaPreviewLoader] Downloading manga preview for {mangaId}");
             HttpClient _http = new HttpClient
             {
                 BaseAddress = new Uri(downloadUrl),
@@ -167,25 +158,21 @@ public static class Storage
             var result = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
             
             result.EnsureSuccessStatusCode();
+            
+            Log.Info($"[MangaPreviewLoader] Downloaded manga preview for {mangaId}");
 
             // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
             var raw = await result.Content.ReadAsByteArrayAsync();
             
             // Save image to storage
-            
             await File.WriteAllBytesAsync(imagePath, raw);
             
-            // Everything is as expected, return the parsed result.
-            ImageSource image = ImageSource.FromFile(imagePath);
-        
-            if (image is null || image.IsEmpty) return null;
-        
-            return image;
+            return File.Exists(imagePath) ? imagePath : "";
         }
         catch (Exception ex)
         {
-            Log.Error("AniList API error: " + ex.Message);
-            return null;
+            Log.Error("[MangaPreviewLoader]: " + ex.Message);
+            return "";
         }
     }
 
