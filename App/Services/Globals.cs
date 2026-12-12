@@ -135,6 +135,24 @@ public static class Globals
             }
         });
     }
+    
+    // Pulls a style out of Resources/Styles with type checking.
+    public static Style? StyleFor(string key, Type target)
+    {
+        if (Application.Current?.Resources.TryGetValue(key, out var value) != true || value is not Style style)
+        {
+            Log.Error($"[Library] Style '{key}' is missing or is not a Style.");
+            return null;
+        }
+
+        if (!style.TargetType.IsAssignableFrom(target))
+        {
+            Log.Error($"[Library] Style '{key}' targets {style.TargetType.Name}, cannot apply to {target.Name}.");
+            return null;
+        }
+
+        return style;
+    }
 
     /// <summary>
     /// Logs out the current user by clearing authentication state, local files, secure storage, and application preferences.

@@ -141,6 +141,7 @@ public static class StorageScanner
             Author = author?.Name.FullName ?? "Unknown",
             TotalChapters = media.Chapters ?? 0,
             CoverImageUrl = media.Cover.ExtraLargeImageUrl.ToString(),
+            BannerImageUrl = media.BannerImageUrl?.ToString() ?? "",
             Description = media.Description ?? "",
             Status = media.Status.GetValueOrDefault(),
             StoragePath = folderPath,

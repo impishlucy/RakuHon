@@ -42,6 +42,9 @@ public class Manga
 
     [MaxLength(1000)]
     public string CoverImageUrl { get; set; } = string.Empty;
+    
+    [MaxLength(1000)]
+    public string BannerImageUrl { get; set; } = string.Empty;
 
     [MaxLength(5000)]
     public string Description { get; set; } = string.Empty;

@@ -2,40 +2,41 @@
 <local:AppPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
                xmlns:local="clr-namespace:RakuHon"
+               xmlns:icons="clr-namespace:Lucide.Maui;assembly=Lucide.Maui"
                x:Class="RakuHon.Library"
                Title="Loading">
 
-    <Grid RowDefinitions="Auto,Auto,*" VerticalOptions="Fill" HorizontalOptions="Fill">
-        <Grid Row="0" Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Button Grid.Column="0"
-                    Text="☰"
-                    FontSize="30"
-                    Padding="-1,0,0,5"
-                    Clicked="OnSettingsClicked"
-                    SemanticProperties.Description="Open menu"/>
+    <Grid RowDefinitions="Auto,Auto,Auto,*" VerticalOptions="Fill" HorizontalOptions="Fill">
+        <Grid Row="0" RowDefinitions="Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <ImageButton Grid.Column="0" Clicked="OnSettingsClicked">
+                <ImageButton.Source>
+                    <FontImageSource Glyph="{x:Static icons:LucideIcons.Menu}"/>
+                </ImageButton.Source>
+            </ImageButton>
             <Label Grid.Column="1"
                    Text="RakuHon"
                    Style="{StaticResource Headline}"
                    VerticalOptions="Center"/>
-            <Button Grid.Column="2"
-                    FontSize="32"
-                    Padding="-1,0,0,5"
-                    Text="↺"
-                    x:Name="RefreshButton"
-                    Clicked="OnRefreshClicked"
-                    SemanticProperties.Description="Refresh List"/>
+            <ImageButton Grid.Column="2" x:Name="RefreshButton" Clicked="OnRefreshClicked">
+                <ImageButton.Source>
+                    <FontImageSource Glyph="{x:Static icons:LucideIcons.RefreshCw}"/>
+                </ImageButton.Source>
+            </ImageButton>
         </Grid>
         
-        <Label Grid.Row="1"
+        <SearchBar Grid.Row="1"
+                   Placeholder="Search a Manga..."
+                   FontSize="22"
+                   TextChanged="OnSearchTextChanged"/>
+        
+        <Label Grid.Row="2"
                x:Name="PrepareLabel"
                Text="Preparing your library…"
                Style="{StaticResource MutedLabel}"
                HorizontalTextAlignment="Center"/>
         
-        <ScrollView Grid.Row="2"
-                    Orientation="Vertical"
-                    VerticalOptions="Fill"
-                    HorizontalOptions="Fill">
+        <ScrollView Grid.Row="3"
+                    Orientation="Vertical">
             <Grid x:Name="MangaGrid"
                   VerticalOptions="Start"
                   HorizontalOptions="Center"

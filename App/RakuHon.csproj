@@ -12,8 +12,7 @@
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
         <ApplicationTitle>RakuHon</ApplicationTitle>
         <ApplicationId>com.impishlucy.rakuhon</ApplicationId>
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationVersion>0.7</ApplicationVersion>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -31,6 +30,7 @@
 
     <ItemGroup>
         <PackageReference Include="Kavita.AniListNet" Version="0.1.3" />
+        <PackageReference Include="Lucide.Maui" Version="0.4.0" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)"/>
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0"/>
         <PackageReference Include="SharpZipLib" Version="1.4.2" />

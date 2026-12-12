@@ -36,10 +36,20 @@ public partial class MangaDetails
     {
         try
         {
-            
-        }catch (Exception ex)
-        {
+            var image = await ImageLoader.CreateView(await Storage.TryGetMangaBanner(manga.Id, manga.BannerImageUrl));
+            BannerHolder.WidthRequest = image.WidthRequest;
+            BannerHolder.HeightRequest = image.HeightRequest;
+            BannerHolder.Children.Add(image);
 
+            MangaTitle.Text = manga.Title;
+            MangaTitle.LineBreakMode = LineBreakMode.TailTruncation;
+            MangaTitle.MaxLines = 2;
+            
+            
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[MangaDetails] Boot failed: " + ex.Message);
         }
     }
 }

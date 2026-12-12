@@ -222,7 +222,7 @@ public static class Database
     // ---------------- Manga ----------------
 
     const string MangaColumns =
-        "Id, Title, Author, TotalChapters, CoverImageUrl, Description, Status, StoragePath, LastUpdated";
+        "Id, Title, Author, TotalChapters, CoverImageUrl, BannerImageUrl, Description, Status, StoragePath, LastUpdated";
 
     static Manga ReadManga(MySqlDataReader r) => new()
     {
@@ -231,10 +231,11 @@ public static class Database
         Author = Str(r, 2),
         TotalChapters = Float(r, 3),
         CoverImageUrl = Str(r, 4),
-        Description = Str(r, 5),
-        Status = ParseEnum<AniObject.MediaStatus>(r, 6),
-        StoragePath = Str(r, 7),
-        LastUpdated = r.GetDateTime(8)
+        BannerImageUrl = Str(r, 5),
+        Description = Str(r, 6),
+        Status = ParseEnum<AniObject.MediaStatus>(r, 7),
+        StoragePath = Str(r, 8),
+        LastUpdated = r.GetDateTime(9)
     };
 
     /// <summary>Gets a manga by its storage folder.</summary>
@@ -283,13 +284,14 @@ public static class Database
         await connection.OpenAsync();
 
         const string sql = @"
-            INSERT INTO Manga (Id, Title, Author, TotalChapters, CoverImageUrl, Description, Status, StoragePath, LastUpdated)
-            VALUES (@id, @title, @author, @totalChapters, @coverImageUrl, @description, @status, @storagePath, @lastUpdated)
+            INSERT INTO Manga (Id, Title, Author, TotalChapters, CoverImageUrl, BannerImageUrl, Description, Status, StoragePath, LastUpdated)
+            VALUES (@id, @title, @author, @totalChapters, @coverImageUrl, @bannerImageUrl, @description, @status, @storagePath, @lastUpdated)
             ON DUPLICATE KEY UPDATE
                 Title = @title,
                 Author = @author,
                 TotalChapters = @totalChapters,
                 CoverImageUrl = @coverImageUrl,
+                BannerImageUrl = @bannerImageUrl,
                 Description = @description,
                 Status = @status,
                 StoragePath = @storagePath,
@@ -300,7 +302,8 @@ public static class Database
         cmd.Parameters.AddWithValue("@title", manga.Title);
         cmd.Parameters.AddWithValue("@author", (object?)manga.Author ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@totalChapters", manga.TotalChapters);
-        cmd.Parameters.AddWithValue("@coverImageUrl", (object?)manga.CoverImageUrl ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@coverImageUrl", (object?)manga.CoverImageUrl ?? DBNull.Value);   
+        cmd.Parameters.AddWithValue("@bannerImageUrl", (object?)manga.BannerImageUrl ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@description", (object?)manga.Description ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@status", manga.Status.ToString());
         cmd.Parameters.AddWithValue("@storagePath", (object?)manga.StoragePath ?? DBNull.Value);

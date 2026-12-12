@@ -10,6 +10,9 @@ public partial class Library
     // Only the cards we created, so a refresh never touches XAML-declared children.
     private readonly List<View> _cards = new();
 
+    private int _columns = 1;
+    private const double ItemHeight = 250;
+
     public Library()
     {
         InitializeComponent();
@@ -89,7 +92,7 @@ public partial class Library
 
             var db = await Database.GetConnectionAsync();
 
-            if (isOnline)
+            if (isOnline && AniListService.IsConnected)
             {
                 Log.Info("[Library] Trying to update local database.");
                 // Try to update the local database (if outdated)
@@ -166,16 +169,13 @@ public partial class Library
             
             MangaGrid.WidthRequest = availableWidth - MangaGrid.Padding.HorizontalThickness;
             
-            const double itemHeight = 250;
             const double targetAspect = 0.77;
-            const double targetCardWidth = itemHeight * targetAspect;
-            const double spacing = 8;
+            const double targetCardWidth = ItemHeight * targetAspect;
+            const double spacing = 10;
 
             // Calculate how many cards fit: (availableWidth + spacing) / (cardWidth + spacing)
-            var columns = Math.Max(1, (int)((availableWidth + spacing) / (targetCardWidth + spacing)));
-            var cardWidth = (availableWidth - ((columns - 1) * spacing)) / columns;
-
-            Log.Info($"[Library] Layout: width={availableWidth:F0}, card={cardWidth:F0}x{itemHeight:F0}, columns={columns}");
+            _columns = Math.Max(1, (int)((availableWidth + spacing) / (targetCardWidth + spacing)));
+            var cardWidth = (availableWidth - ((_columns - 1) * spacing)) / _columns;
 
             // Drop the previous render, then rebuild the definition collections from scratch.
             foreach (var old in _cards)
@@ -188,7 +188,7 @@ public partial class Library
             MangaGrid.RowSpacing = spacing;
 
             // Absolute, not Star. Star splits the full width and discards cardWidth.
-            for (var c = 0; c < columns; c++)
+            for (var c = 0; c < _columns; c++)
                 MangaGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(cardWidth)));
 
             var index = 0;
@@ -207,15 +207,15 @@ public partial class Library
 
                 // Empty preview -> text button, non-empty -> image button
                 View card = string.IsNullOrEmpty(preview)
-                    ? CreateNormalButton(manga.Title, chapterRead, manga, cardWidth, itemHeight)
-                    : CreateImageButton(preview, chapterRead, manga, cardWidth, itemHeight);
+                    ? CreateNormalButton(manga.Title, chapterRead, manga, cardWidth, ItemHeight)
+                    : await CreateImageButton(preview, chapterRead, manga, cardWidth, ItemHeight);
                 
-                var row = index / columns;
-                var column = index % columns;
+                var row = index / _columns;
+                var column = index % _columns;
 
                 // Rows only exist once something needs them.
                 while (MangaGrid.RowDefinitions.Count <= row)
-                    MangaGrid.RowDefinitions.Add(new RowDefinition(new GridLength(itemHeight)));
+                    MangaGrid.RowDefinitions.Add(new RowDefinition(new GridLength(ItemHeight)));
 
                 Grid.SetRow(card, row);
                 Grid.SetColumn(card, column);
@@ -235,26 +235,10 @@ public partial class Library
         }
         catch (Exception ex)
         {
-            Log.Error("[Library] Boot " + ex.Message);
+            Log.Error("[Library] Boot " + ex.Message + " / " + ex.StackTrace);
             PrepareLabel.Text = "Fatal Error loading library: " + ex.Message;
             PrepareLabel.IsVisible = true;
             manualRefresh = false;
-        }
-    }
-
-    private async void RefreshManga()
-    {
-        try
-        {
-            RefreshButton.IsEnabled = false;
-            manualRefresh = true;
-            await Boot();
-            RefreshButton.IsEnabled = true;
-        }
-        catch (Exception ex)
-        {
-            Log.Error("[Library] OnMangaClicked " + ex.Message);
-            RefreshButton.IsEnabled = true;
         }
     }
 
@@ -272,55 +256,29 @@ public partial class Library
 
     private void OnRefreshClicked(object? sender, EventArgs e)
     {
-        RefreshManga();
+        RefreshButton.IsEnabled = false;
+        manualRefresh = true;
+        Boot().GetAwaiter().OnCompleted(() => RefreshButton.IsEnabled = true);
     }
 
-    // Pulls a style out of Resources/Styles with type checking.
-    private static Style? StyleFor(string key, Type target)
-    {
-        if (Application.Current?.Resources.TryGetValue(key, out var value) != true || value is not Style style)
-        {
-            Log.Error($"[Library] Style '{key}' is missing or is not a Style.");
-            return null;
-        }
-
-        if (!style.TargetType.IsAssignableFrom(target))
-        {
-            Log.Error($"[Library] Style '{key}' targets {style.TargetType.Name}, cannot apply to {target.Name}.");
-            return null;
-        }
-
-        return style;
-    }
-
-    public static View CreateImageButton(string imagePath, string chapterText, Manga manga, double width, double height)
+    public static async Task<View> CreateImageButton(string imagePath, string chapterText, Manga manga, double width, double height)
     {
         // Fixed-size card. Single implicit cell: image fills it, label overlays the bottom.
         var container = new Grid
         {
-            Style = StyleFor("MangaGrid", typeof(Grid)),
             WidthRequest = width,
             HeightRequest = height,
             Padding = new Thickness(0),
             VerticalOptions = LayoutOptions.Fill,
             HorizontalOptions = LayoutOptions.Fill
         };
+        
+        var image = await ImageLoader.CreateView(imagePath);
 
-        var image = new ImageButton
-        {
-            Source = imagePath,
-            Style = StyleFor("MangaImageButton", typeof(ImageButton)),
-            InputTransparent = true,
-            Padding = new Thickness(0),
-            Aspect = Aspect.AspectFill,
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Fill
-        };
-
-        var label = new Label
+        var chapterLabel = new Label
         {
             Text = chapterText,
-            Style = StyleFor("MangaText", typeof(Label)),
+            Style = Globals.StyleFor("MangaText", typeof(Label)),
             InputTransparent = true,
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.End,
@@ -328,14 +286,15 @@ public partial class Library
         
         var chip = new Border
         {
-            Style = StyleFor("MangaChip", typeof(Border)),
-            Content = label,
+            Style = Globals.StyleFor("MangaChip", typeof(Border)),
+            Content = chapterLabel,
             InputTransparent = true
         };
 
         // Same cell. Added second => drawn on top of the image.
         container.Children.Add(image);
         container.Children.Add(chip);
+        container.AutomationId = manga.Title.ToLower();
 
         var tap = new TapGestureRecognizer();
         tap.Tapped += (s, e) => Globals.PushPage(new MangaDetails(manga));
@@ -349,7 +308,6 @@ public partial class Library
         // Fixed-size card. Single implicit cell: button fills it, labels overlay top and bottom.
         var container = new Grid
         {
-            Style = StyleFor("MangaGrid", typeof(Grid)),
             WidthRequest = width,
             HeightRequest = height,
             Padding = new Thickness(0),
@@ -363,7 +321,7 @@ public partial class Library
             VerticalOptions = LayoutOptions.Fill,
             Padding = new Thickness(0),
             InputTransparent = true,
-            Style = StyleFor("MangaButton", typeof(Button))
+            Style = Globals.StyleFor("MangaButton", typeof(Button))
         };
 
         var titleLabel = new Label
@@ -372,7 +330,7 @@ public partial class Library
             LineBreakMode = LineBreakMode.TailTruncation,
             MaxLines = 2,
             InputTransparent = true,
-            Style = StyleFor("MangaText", typeof(Label)),
+            Style = Globals.StyleFor("MangaText", typeof(Label)),
             HorizontalOptions = LayoutOptions.Fill,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalOptions = LayoutOptions.Start,
@@ -384,14 +342,14 @@ public partial class Library
         {
             Text = chapterText,
             InputTransparent = true,
-            Style = StyleFor("MangaText", typeof(Label)),
+            Style = Globals.StyleFor("MangaText", typeof(Label)),
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.End,
         };
         
         var chip = new Border
         {
-            Style = StyleFor("MangaChip", typeof(Border)),
+            Style = Globals.StyleFor("MangaChip", typeof(Border)),
             Content = chapterLabel,
             InputTransparent = true
         };
@@ -400,11 +358,59 @@ public partial class Library
         container.Children.Add(button);
         container.Children.Add(titleLabel);
         container.Children.Add(chip);
+        container.AutomationId = manga.Title.ToLower();
 
         var tap = new TapGestureRecognizer();
         tap.Tapped += (s, e) => Globals.PushPage(new MangaDetails(manga));
         container.GestureRecognizers.Add(tap);
 
         return container;
+    }
+    
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        FilterByAutomationId(MangaGrid, e.NewTextValue?.ToLower() ?? "");
+    }
+    
+    private void FilterByAutomationId(Grid grid, string searchText)
+    {
+        // 1. Clear the grid completely to remove gaps
+        grid.Children.Clear();
+        
+        // 2. Clear row definitions. If we don't do this, the hidden rows 
+        // will still take up 250px of height and create empty scroll space.
+        grid.RowDefinitions.Clear();
+
+        bool isSearching = !string.IsNullOrWhiteSpace(searchText);
+        int index = 0;
+
+        // 3. Iterate through our master list of cards
+        foreach (var card in _cards)
+        {
+            // Check if it matches the search
+            bool matches = !isSearching || 
+                           (!string.IsNullOrEmpty(card.AutomationId) && 
+                            card.AutomationId.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+            if (matches)
+            {
+                int row = index / _columns;
+                int col = index % _columns;
+
+                // Rebuild row definitions on demand for the visible cards
+                while (grid.RowDefinitions.Count <= row)
+                {
+                    grid.RowDefinitions.Add(new RowDefinition(new GridLength(ItemHeight)));
+                }
+
+                // Re-assign position so they pack tightly from (0,0)
+                Grid.SetRow(card, row);
+                Grid.SetColumn(card, col);
+
+                // Re-add to the grid
+                grid.Children.Add(card);
+                index++;
+            }
+        }
     }
 }

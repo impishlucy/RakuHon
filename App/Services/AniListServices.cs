@@ -17,6 +17,8 @@ namespace RakuHon;
 /// </summary>
 public static class AniListService
 {
+    public static bool IsConnected { get; private set; } = false;
+    
     /// <summary>
     /// Priority levels used by the AniList request queue to order queued work.
     /// Interactive operations are processed before synchronization work, while progress
@@ -336,8 +338,10 @@ public static class AniListService
     {
         if (_client != null && _client.IsAuthenticated)
         {
+            IsConnected = true;
             return _client;
         }
+        IsConnected = false;
 
         var token = await SecStorage.GetAniListTokenAsync();
         if (string.IsNullOrEmpty(token))
@@ -360,6 +364,7 @@ public static class AniListService
             return null;
         }
 
+        IsConnected = true;
         // Subscribe to rate limit events
         _client.RateChanged += OnRateChanged;
         return _client;

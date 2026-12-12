@@ -6,10 +6,15 @@ namespace RakuHon;
 public static class Storage
 {
     private static string MangaDirectory => Path.Combine(FileSystem.AppDataDirectory, "manga");
+    private static string MangaPreviewDirectory => Path.Combine(FileSystem.AppDataDirectory, "previews");
+    private static string MangaBannerDirectory => Path.Combine(FileSystem.AppDataDirectory, "banners");
+    
     
     static Storage()
     {
         if (!Directory.Exists(MangaDirectory)) Directory.CreateDirectory(MangaDirectory);
+        if (!Directory.Exists(MangaPreviewDirectory)) Directory.CreateDirectory(MangaPreviewDirectory);
+        if (!Directory.Exists(MangaBannerDirectory)) Directory.CreateDirectory(MangaBannerDirectory);
     }
 
     /// <summary>
@@ -17,7 +22,7 @@ public static class Storage
     /// </summary>
     /// <param name="mangaId">The unique identifier of the manga.</param>
     /// <return>The full path to the manga storage directory.</return>
-    public static string GetMangaPath(int mangaId)
+    private static string GetMangaPath(int mangaId)
     {
         return Path.Combine(MangaDirectory, mangaId.ToString());
     }
@@ -28,7 +33,7 @@ public static class Storage
     /// <param name="mangaId">The identifier of the manga.</param>
     /// <param name="chapter">The chapter number.</param>
     /// <return>The full path to the chapter CBZ file.</return>
-    public static string GetMangaFilePath(int mangaId, float chapter)
+    private static string GetMangaFilePath(int mangaId, float chapter)
     {
         return Path.Combine(MangaDirectory, mangaId.ToString(), $"chapter_{chapter}.cbz");
     }
@@ -39,7 +44,7 @@ public static class Storage
     /// <param name="mangaId">The unique identifier of the manga.</param>
     /// <param name="chapter">The chapter number.</param>
     /// <return>The full path to the cached manga chapter reading directory.</return>
-    public static string GetMangaReadingPath(int mangaId, float chapter)
+    private static string GetMangaReadingPath(int mangaId, float chapter)
     {
         return Path.Combine(FileSystem.CacheDirectory, mangaId.ToString(), chapter.ToString());
     }
@@ -48,9 +53,18 @@ public static class Storage
     /// Gets the directory path used to store cached manga preview files.
     /// </summary>
     /// <return>The full path to the manga preview cache directory.</return>
-    public static string GetMangaPreviewPath()
+    public static string GetMangaPreviewPath(int mangaId)
     {
-        return Path.Combine(FileSystem.CacheDirectory, "previews");
+        return Path.Combine(MangaPreviewDirectory, mangaId.ToString());
+    }
+    
+    /// <summary>
+    /// Gets the directory path used to store cached manga banner files.
+    /// </summary>
+    /// <return>The full path to the manga banner cache directory.</return>
+    private static string GetMangaBannerPath(int mangaId)
+    {
+        return Path.Combine(MangaBannerDirectory, mangaId.ToString());
     }
 
     /// <summary>
@@ -138,7 +152,7 @@ public static class Storage
     /// <return>The local file path of the downloaded or existing chapter file, or null if the download fails.</return>
     public static async Task<string> TryGetMangaPreview(int mangaId, string downloadUrl)
     {
-        string path = GetMangaPreviewPath();
+        string path = GetMangaPreviewPath(mangaId);
         string imagePath = path + mangaId + ".jpg";
 
         // Try get cached image.
@@ -147,7 +161,7 @@ public static class Storage
         // Download actual image from Anilist.
         try
         {
-            Log.Info($"[MangaPreviewLoader] Downloading manga preview for {mangaId}");
+            Log.Info($"[MangaPreviewLoader] Start getting manga preview for {mangaId}");
             HttpClient _http = new HttpClient
             {
                 BaseAddress = new Uri(downloadUrl),
@@ -160,6 +174,52 @@ public static class Storage
             result.EnsureSuccessStatusCode();
             
             Log.Info($"[MangaPreviewLoader] Downloaded manga preview for {mangaId}");
+
+            // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
+            var raw = await result.Content.ReadAsByteArrayAsync();
+            
+            // Save image to storage
+            await File.WriteAllBytesAsync(imagePath, raw);
+            
+            return File.Exists(imagePath) ? imagePath : "";
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[MangaPreviewLoader]: " + ex.Message);
+            return "";
+        }
+    }
+        
+    /// <summary>
+    /// Downloads the specified manga chapter if it is not already available locally, stores it in the chapter cache, and records its file path in the database.
+    /// </summary>
+    /// <param name="mangaId">The unique identifier of the manga.</param>
+    /// <param name="downloadUrl">The chapter number to download.</param>
+    /// <return>The local file path of the downloaded or existing chapter file, or null if the download fails.</return>
+    public static async Task<string> TryGetMangaBanner(int mangaId, string downloadUrl)
+    {
+        string path = GetMangaBannerPath(mangaId);
+        string imagePath = path + mangaId + ".jpg";
+
+        // Try get cached image.
+        if (File.Exists(imagePath)) return imagePath;
+        
+        // Download actual image from Anilist.
+        try
+        {
+            Log.Info($"[MangaPreviewLoader] Start getting manga banner for {mangaId}");
+            HttpClient _http = new HttpClient
+            {
+                BaseAddress = new Uri(downloadUrl),
+                Timeout = TimeSpan.FromSeconds(5)
+            };
+            
+            var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
+            var result = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            
+            result.EnsureSuccessStatusCode();
+            
+            Log.Info($"[MangaPreviewLoader] Downloaded manga banner for {mangaId}");
 
             // Every endpoint now answers with an ApiResult<T> envelope, success or failure.
             var raw = await result.Content.ReadAsByteArrayAsync();

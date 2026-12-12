@@ -5,12 +5,28 @@
                xmlns:local="clr-namespace:RakuHon"
                x:Class="RakuHon.MangaDetails"
                Title="MangaDetails">
-
-    <Grid RowDefinitions="Auto,*">
-        <VerticalStackLayout Grid.Row="1"
-                             Spacing="10">
-            
-        </VerticalStackLayout>
+    
+    <Grid RowDefinitions="*" ColumnDefinitions="*" >
+        <ScrollView Orientation="Vertical">
+            <VerticalStackLayout Spacing="5">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="*,*,*,*,*">
+                    <Grid x:Name="BannerHolder" Grid.Row="0" Grid.ColumnSpan="2"/>
+                    <Label x:Name="MangaTitle" 
+                           Grid.Row="1" Grid.ColumnSpan="2"
+                           Style="{StaticResource Headline}"/>
+                    <BoxView Grid.Row="2" Grid.ColumnSpan="2"
+                            HeightRequest="1"
+                             Color="LightGray"
+                             HorizontalOptions="Fill" />
+                    
+                    <BoxView Grid.Row="4" Grid.ColumnSpan="2"
+                             HeightRequest="1"
+                             Color="LightGray"
+                             HorizontalOptions="Fill" />
+                </Grid>
+                <VerticalStackLayout x:Name="ChapterStack" Spacing="2"/>
+            </VerticalStackLayout>
+        </ScrollView>
     </Grid>
 
 </local:AppPage>

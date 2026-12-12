@@ -1,3 +1,4 @@
+using System.Reflection;
 using MySqlConnector;
 using RakuHon.Server;
 
@@ -9,7 +10,7 @@ namespace RakuHon;
 public static class DB
 {
     private static readonly string ConnectionString;
-
+    private static readonly float currentDBVersion = 1;
     static DB()
     {
         var builder = new MySqlConnectionStringBuilder
@@ -63,25 +64,32 @@ public static class DB
             connection.Open();
 
             // Check if tables exist
-            var tableCheck = @"
+            var sql = @"
             SELECT COUNT(*) 
-            FROM information_schema.tables 
+            FROM information_schema.tables
             WHERE table_schema = DATABASE() 
-            AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles', 'RegisterCodes')";
+            AND table_name IN ('Users', 'Manga', 'LibraryEntries', 'MangaFiles', 'RegisterCodes', 'Versions')";
 
-            using var checkCmd = new MySqlCommand(tableCheck, connection);
-            var tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
-
-            if (tableCount == 5)
+            int tableCount;
+            await using (var checkCmd = new MySqlCommand(sql, connection))
             {
+                tableCount = Convert.ToInt32(checkCmd.ExecuteScalar());
+            }
+            
+            if (tableCount == 6)
+            {
+                // Has all tables, now check the version and run upgrades.
+                // If needed, build a switch version check below to upgrade the database schema.
+                
+                // Everything healthy, start the server.
                 Console.WriteLine("[DB] Tables already exist, starting normally.");
                 return;
             }
-
+            
             Console.WriteLine("[DB] Tables do not exist or are incomplete, creating them...");
 
             // Create tables
-            var createTables = @"
+            sql = @"
             CREATE TABLE IF NOT EXISTS Users (
                 Id INT AUTO_INCREMENT PRIMARY KEY,
                 Username VARCHAR(50) NOT NULL UNIQUE,
@@ -93,12 +101,13 @@ public static class DB
             CREATE TABLE IF NOT EXISTS Manga (
                 Id INT PRIMARY KEY,
                 Title VARCHAR(200) NOT NULL,
-                Author VARCHAR(500),
-                TotalChapters FLOAT,
-                CoverImageUrl VARCHAR(1000),
-                Description TEXT,
-                Status VARCHAR(50) NOT NULL,
-                StoragePath VARCHAR(500),
+                Author VARCHAR(500) NOT NULL,
+                TotalChapters FLOAT NOT NULL DEFAULT 0,
+                CoverImageUrl VARCHAR(1000) NOT NULL,
+                BannerImageUrl VARCHAR(1000) NOT NULL,
+                Description TEXT NOT NULL,
+                Status VARCHAR(50) NOT NULL NOT NULL,
+                StoragePath VARCHAR(500) NOT NULL,
                 LastUpdated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 IsAdult BOOLEAN NOT NULL DEFAULT FALSE
             );
@@ -109,7 +118,7 @@ public static class DB
                 MangaId INT NOT NULL,
                 CurrentChapter FLOAT NOT NULL DEFAULT 0,
                 CurrentPage INT NOT NULL DEFAULT 0,
-                Score INT,
+                Score INT NOT NULL DEFAULT 0,
                 Status VARCHAR(50) NOT NULL,
                 StartedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 LastReadAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -133,14 +142,24 @@ public static class DB
                 Code VARCHAR(8) NOT NULL,
                 ExpiresAt DATETIME NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS Versions (
+                Id INT PRIMARY KEY NOT NULL DEFAULT 1,
+                Version INT NOT NULL,
+                CONSTRAINT chk_single_version_row CHECK (Id = 1)
+                );
+
+            INSERT IGNORE INTO Versions (Id, Version) VALUES (1, @currentVersion);
         ";
 
-            using var createCmd = new MySqlCommand(createTables, connection);
-            createCmd.ExecuteNonQuery();
+            await using (var createCmd = new MySqlCommand(sql, connection))
+            {
+                createCmd.Parameters.AddWithValue("@currentVersion", currentDBVersion);
+                createCmd.ExecuteNonQuery();
+            }
 
             Console.WriteLine("[DB] Tables created successfully");
-
-            connection.Close();
+            await connection.CloseAsync();
         }
         catch (Exception ex)
         {
