@@ -3,7 +3,7 @@
 <img src="App/Resources/AppIcon/appicon.png" alt="RakuHon temporary icon" width="100" />
 
 <h1>RakuHon</h1>
-<h3>Longer breakk for this project since idk if im gonna continue making it.</h3>
+<h3>On a indefinite break, because since starting making this personal project i switched back to watching Anime.</h3>
 
 <p><sub>Raku (楽) for comfort, hon (本) for book.</sub></p>
 
