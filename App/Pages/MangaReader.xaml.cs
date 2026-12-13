@@ -4,9 +4,9 @@ using Microsoft.Maui.ApplicationModel;
 
 namespace RakuHon;
 
-public partial class ModernReader
+public partial class MangaReader
 {
-    public ModernReader()
+    public MangaReader(int manga, float chapter)
     {
         InitializeComponent();
         Loaded += OnLoaded;

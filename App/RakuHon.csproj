@@ -47,10 +47,7 @@
       <MauiXaml Update="Pages\Settings.xaml">
         <SubType>Designer</SubType>
       </MauiXaml>
-      <MauiXaml Update="Pages\ModernReader.xaml">
-        <SubType>Designer</SubType>
-      </MauiXaml>
-      <MauiXaml Update="Pages\LightReader.xaml">
+      <MauiXaml Update="Pages\MangaReader.xaml">
         <SubType>Designer</SubType>
       </MauiXaml>
     </ItemGroup>
@@ -67,11 +64,7 @@
         <DependentUpon>Template.xaml</DependentUpon>
         <SubType>Code</SubType>
       </Compile>
-      <Compile Update="Pages\ModernReader.xaml.cs">
-        <DependentUpon>Template.xaml</DependentUpon>
-        <SubType>Code</SubType>
-      </Compile>
-      <Compile Update="Pages\LightReader.xaml.cs">
+      <Compile Update="Pages\MangaReader.xaml.cs">
         <DependentUpon>Template.xaml</DependentUpon>
         <SubType>Code</SubType>
       </Compile>

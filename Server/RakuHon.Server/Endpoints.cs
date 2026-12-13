@@ -106,7 +106,7 @@ public static class Endpoints
                     new ApiError("Failed to generate JWT token")));
             }
 
-            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(token, "", 3600)));
+            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(userId, token, "", 3600)));
         });
 
         app.MapPost("/auth/login", async (LoginRequest request) =>
@@ -132,7 +132,7 @@ public static class Endpoints
                     new ApiError("Failed to generate JWT token")));
             }
 
-            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(token, "", 3600)));
+            return Results.Ok(new ApiResult<LoginResponse>(new LoginResponse(user.Id, token, "", 3600)));
         });
         
         // Account Endpoints
@@ -258,6 +258,16 @@ public static class Endpoints
             );
 
             return Results.Ok(new ApiResult<string>("ok"));
+        });
+        
+        manga.MapGet("/all", async (HttpContext context) =>
+        {
+            var userId = await GetUserId(context);
+            if (userId == null)
+                return Results.Unauthorized();
+
+            var mangas = await Database.GetAllMangaFiles();
+            return Results.Ok(new ApiResult<IEnumerable<MangaFile>>(mangas));
         });
 
         manga.MapGet("/{id:int}/file/{chapter:float}", async (HttpContext context, int id, float chapter) =>

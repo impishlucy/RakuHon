@@ -24,27 +24,33 @@ public static class ApiClient
     public static bool IsAuthenticated { get; set; }
 
     /// <summary>Call at startup and again after the server URL changes in settings.</summary>
-    private static void Initialize()
+    private static async Task Initialize()
     {
-        _http?.Dispose();
-        _http = null;
-
-        var url = SettingsService.ServerUrl;
-        if (!string.IsNullOrWhiteSpace(url))
+        try
         {
-            _http = new HttpClient
-            {
-                BaseAddress = new Uri(url.TrimEnd('/') + "/"),
-                Timeout = TimeSpan.FromSeconds(10),
-            };
-            string buildMode;
-            
-            _http.DefaultRequestHeaders.UserAgent.Clear();
-            _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Raku", "Hon"));
-        }
+            _http?.Dispose();
+            _http = null;
 
-        var token = SecStorage.GetAuthTokenAsync().Result;
-        IsAuthenticated = !string.IsNullOrEmpty(token);
+            var url = SettingsService.ServerUrl;
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                _http = new HttpClient
+                {
+                    BaseAddress = new Uri(url.TrimEnd('/') + "/"),
+                    Timeout = TimeSpan.FromSeconds(10),
+                };
+            
+                _http.DefaultRequestHeaders.UserAgent.Clear();
+                _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Raku", "Hon"));
+            }
+
+            var token = await SecStorage.GetAuthTokenAsync();
+            IsAuthenticated = !string.IsNullOrEmpty(token);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("[ApiClient] Initialize failed: " + ex.Message);
+        }
     }
     
     // Auth endpoints
@@ -97,7 +103,7 @@ public static class ApiClient
             return false;
         }
 
-        await SaveSessionAsync(username, password, result.Value.AccessToken);
+        await SaveSessionAsync(result.Value.Id ,username, password, result.Value.AccessToken);
         return true;
     }
 
@@ -123,7 +129,7 @@ public static class ApiClient
             return result;
         }
         
-        await SaveSessionAsync(username, password, result.Value.AccessToken);
+        await SaveSessionAsync(result.Value.Id ,username, password, result.Value.AccessToken);
         return result;
     }
 
@@ -191,7 +197,7 @@ public static class ApiClient
             return new ApiResult<LoginResponse>(null, new ApiError("Login API returned null."));
         }
         
-        await SaveSessionAsync(user, pass, result.Value.AccessToken);
+        await SaveSessionAsync(result.Value.Id ,user, pass, result.Value.AccessToken);
         return result;
     }
 
@@ -200,9 +206,9 @@ public static class ApiClient
     /// <param name="password">The password to store securely for future authentication.</param>
     /// <param name="token">The access token to store securely for authenticated API requests.</param>
     /// <returns>A task that represents the asynchronous save operation.</returns>
-    private static async Task SaveSessionAsync(string username, string password, string token)
+    private static async Task SaveSessionAsync(int id, string username, string password, string token)
     {
-        Log.Info($"Saving session for {username} / PW: {password} / TOKEN: {token}");
+        SettingsService.UserID = id;
         SettingsService.UserName = username;
         await SecStorage.SetUserPasswordAsync(password);
         await SecStorage.SetAuthTokenAsync(token);
@@ -271,23 +277,14 @@ public static class ApiClient
     // Manga endpoints
 
     /// <summary>Updates the reading progress and library status for a manga on the server.</summary>
-    /// <param name="mangaId">The identifier of the manga to update.</param>
-    /// <param name="currentChapter">The current chapter number to save.</param>
-    /// <param name="currentPage">The current page number to save.</param>
-    /// <param name="status">The media entry status to apply to the library entry.</param>
-    /// <param name="score">The optional score to save for the manga.</param>
+    /// <param name="entry">The object of the manga to update.</param>
     /// <returns>A task that returns the API result containing the server message response.</returns>
-    public static async Task<bool> UpdateProgressAsync(
-        int mangaId,
-        int currentChapter,
-        int currentPage,
-        AniObject.MediaEntryStatus status,
-        int? score = null)
+    public static async Task<bool> UpdateProgressAsync(LibraryEntry entry)
     {
-        var request = new LibraryEntryRequest(currentChapter, currentPage, status, score);
+        var request = new LibraryEntryRequest(entry.CurrentChapter, entry.CurrentPage, entry.Status, entry.Score);
         
         var result = await SendAsync<MessageResponse>(
-            HttpMethod.Patch, $"manga/progress/{mangaId}", request);
+            HttpMethod.Patch, $"manga/progress/{entry.MangaId}", request);
         
         if (result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
         {
@@ -296,6 +293,22 @@ public static class ApiClient
         }
         
         return true;
+    }
+    
+    public static async Task<List<MangaFile>> DownloadChapterList()
+    {
+        var result = await SendAsync<List<MangaFile>>(
+            HttpMethod.Get, $"manga/all", null);
+        
+        if (result.Value is null || result.Value.Count == 0 || result.Error is not null && !string.IsNullOrEmpty(result.Error.Message))
+        {
+            Log.Error("[API] Failed to update progress: " + result.Error?.Message);
+            return [];
+        }
+        
+        var sortedResult = result.Value.OrderBy(x => x.MangaId).ThenBy(x => x.ChapterNumber).ToList();
+        
+        return sortedResult;
     }
 
     /// <summary>Downloads the specified manga chapter from the configured server to the local cache.</summary>
@@ -307,7 +320,7 @@ public static class ApiClient
     {
         if (_http is null)
         {
-            Initialize();
+            await Initialize();
         }
         
         Retry:
@@ -437,7 +450,7 @@ public static class ApiClient
         bool auth = true)
     {
         if (_http is null)
-            Initialize();
+            await Initialize();
 
         if (_http is null)
             return new ApiResult<T>(default, new ApiError("[Internal] HTTP client is null."));

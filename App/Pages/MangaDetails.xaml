@@ -9,7 +9,7 @@
     <Grid RowDefinitions="*" ColumnDefinitions="*" >
         <ScrollView Orientation="Vertical">
             <VerticalStackLayout Spacing="5">
-                <Grid ColumnDefinitions="*,*" RowDefinitions="*,*,*,*,*">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="*,*,*,*,*,*,*,*,*">
                     <Grid x:Name="BannerHolder" Grid.Row="0" Grid.ColumnSpan="2"/>
                     <Label x:Name="MangaTitle" 
                            Grid.Row="1" Grid.ColumnSpan="2"
@@ -18,8 +18,24 @@
                             HeightRequest="1"
                              Color="LightGray"
                              HorizontalOptions="Fill" />
-                    
-                    <BoxView Grid.Row="4" Grid.ColumnSpan="2"
+                    <Button x:Name="ContinueButton" IsEnabled="False" IsVisible="False" 
+                            Grid.Row="3" Grid.ColumnSpan="2"
+                            Clicked="ContinueReadingButtonOnClicked"/>
+                    <Button x:Name="Description" Grid.Row="4" Grid.ColumnSpan="2"
+                           Style="{StaticResource MangaDescription}" Clicked="DescriptionOnClicked"/>
+                    <Label x:Name="Author" Grid.Row="5" Grid.Column="0"
+                           Style="{StaticResource InfoSmall}"/>
+                    <Label x:Name="Status" Grid.Row="5" Grid.Column="1"
+                           Style="{StaticResource InfoSmall}"/>
+                    <Label x:Name="Adult" Grid.Row="6" Grid.Column="0"
+                           Style="{StaticResource InfoSmall}"/>
+                    <Label x:Name="ReadingStatus" Grid.Row="6" Grid.Column="1"
+                           Style="{StaticResource InfoSmall}"/>
+                    <Label x:Name="Chapters" Grid.Row="7" Grid.Column="0"
+                           Style="{StaticResource InfoSmall}"/>
+                    <Label x:Name="ChaptersRead" Grid.Row="7" Grid.Column="1"
+                           Style="{StaticResource InfoSmall}"/>
+                    <BoxView Grid.Row="8" Grid.ColumnSpan="2"
                              HeightRequest="1"
                              Color="LightGray"
                              HorizontalOptions="Fill" />

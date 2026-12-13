@@ -159,6 +159,7 @@ public static class Globals
     /// </summary>
     public static void LogoutUser()
     {
+        Database.DeleteAllTablesAsync().GetAwaiter().GetResult();
         ApiClient.IsAuthenticated = false;
         History.Clear();
         quitApp = false;

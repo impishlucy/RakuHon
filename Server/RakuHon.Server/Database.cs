@@ -136,7 +136,7 @@ public static class Database
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
 
-        const string sql = "SELECT Id, Code, ExpiresAt FROM RegisterCodes";
+        const string sql = "SELECT Id, Code, ExpiresAt FROM RegisterCodes ORDER BY Id";
         await using var cmd = new MySqlCommand(sql, connection);
         await using var reader = await cmd.ExecuteReaderAsync();
 
@@ -222,7 +222,7 @@ public static class Database
     // ---------------- Manga ----------------
 
     const string MangaColumns =
-        "Id, Title, Author, TotalChapters, CoverImageUrl, BannerImageUrl, Description, Status, StoragePath, LastUpdated";
+        "Id, Title, Author, TotalChapters, CoverImageUrl, BannerImageUrl, Description, Status, StoragePath, LastUpdated, IsAdult";
 
     static Manga ReadManga(MySqlDataReader r) => new()
     {
@@ -235,7 +235,8 @@ public static class Database
         Description = Str(r, 6),
         Status = ParseEnum<AniObject.MediaStatus>(r, 7),
         StoragePath = Str(r, 8),
-        LastUpdated = r.GetDateTime(9)
+        LastUpdated = r.GetDateTime(9),
+        IsAdult = r.GetBoolean(10)
     };
 
     /// <summary>Gets a manga by its storage folder.</summary>
@@ -266,7 +267,7 @@ public static class Database
         await using var connection = DB.GetConnection();
         await connection.OpenAsync();
 
-        var sql = $"SELECT {MangaColumns} FROM Manga ORDER BY Title";
+        var sql = $"SELECT {MangaColumns} FROM Manga ORDER BY Title"; 
         await using var cmd = new MySqlCommand(sql, connection);
         await using var reader = await cmd.ExecuteReaderAsync();
 
@@ -414,6 +415,36 @@ public static class Database
     }
 
     // ---------------- Files ----------------
+    
+    /// <summary>Gets all files for a all manga ordered by manga name and chapter.</summary>
+    public static async Task<List<MangaFile>> GetAllMangaFiles()
+    {
+        await using var connection = DB.GetConnection();
+        await connection.OpenAsync();
+
+        const string sql = @"
+            SELECT Id, MangaId, ChapterNumber, LastModified
+            FROM MangaFiles
+            ORDER BY MangaId, ChapterNumber";
+
+        await using var cmd = new MySqlCommand(sql, connection);
+        await using var reader = await cmd.ExecuteReaderAsync();
+
+        var files = new List<MangaFile>();
+        while (await reader.ReadAsync())
+        {
+            files.Add(new MangaFile
+            {
+                Id = reader.GetInt32(0),
+                MangaId = reader.GetInt32(1),
+                ChapterNumber = reader.GetFloat(2),
+                LastModified = reader.GetDateTime(4)
+            });
+        }
+
+        return files;
+    }
+
 
     /// <summary>Gets all files for a manga ordered by chapter.</summary>
     public static async Task<List<MangaFile>> GetFilesByMangaIdAsync(int mangaId)

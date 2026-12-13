@@ -74,11 +74,13 @@ public partial class Library
                 }
                 else
                 {
+                    Log.Info("[Library] Login successful");
                     isOnline = true;
                 }
             }
             else
             {
+                Log.Info("[Library] Offline");
                 isOnline = false;
             }
 
@@ -86,18 +88,16 @@ public partial class Library
 
             Log.Info("[Library] Testing finished, setting up Entries.");
 
-            var anilistToken = await SecStorage.GetAniListTokenAsync();
-            if (!string.IsNullOrEmpty(anilistToken))
-                await AniListService.GetClientAsync();
-
             var db = await Database.GetConnectionAsync();
+            
+            Log.Info("[Library] Database connection established");
 
-            if (isOnline && AniListService.IsConnected)
+            if (isOnline)
             {
                 Log.Info("[Library] Trying to update local database.");
-                // Try to update the local database (if outdated)
-                if (DateTime.UtcNow - SettingsService.MangaDatabaseLastUpdated
-                    > TimeSpan.FromMinutes(SettingsService.MangaDatabaseUpdateInterval) || manualRefresh)
+                // Try to update the local database (if outdated) & Try to update non updated API
+                if (manualRefresh || DateTime.UtcNow - SettingsService.MangaDatabaseLastUpdated
+                    > TimeSpan.FromMinutes(SettingsService.MangaDatabaseUpdateInterval))
                 {
                     Log.Info("[Library] Updating local database.");
                     var downloadedMangaList = await ApiClient.GetLibraryAsync();
@@ -107,6 +107,7 @@ public partial class Library
                         await db.DeleteAllAsync<Manga>();
                         await db.InsertAllAsync(mangaList);
                         Log.Info("[Library] Local database updated.");
+                        SettingsService.MangaDatabaseLastUpdated = DateTime.UtcNow;
                     }
                     else
                     {
@@ -129,6 +130,43 @@ public partial class Library
                         mangaDetailsList = await db.Table<LibraryEntry>().ToListAsync();
                         Log.Info("[Library] Local database entries reverted to cached data.");
                     }
+                    
+                    var downloadedAvailableMangaFiles = await ApiClient.DownloadChapterList();
+                    if (downloadedAvailableMangaFiles.Count > 0)
+                    {
+                        await db.DeleteAllAsync<MangaFile>();
+                        await db.InsertAllAsync(downloadedAvailableMangaFiles);
+                        Log.Info("[Library] Updated list of available Files.");
+                    }
+                    
+                    // AniList Refresh
+                    if (!string.IsNullOrEmpty(await SecStorage.GetAniListTokenAsync()))
+                    {
+                        AniListService.SyncLibraryFromAniList();
+                        var aniEntries = await AniListService.GetUserLibraryAsync();
+                        var entries = await db.Table<LibraryEntry>()
+                            .Where(u => u.UserId == SettingsService.UserID)
+                            .OrderBy(i => i.MangaId).ToListAsync();
+                        
+                        foreach (var entry in entries)
+                        {
+                            var aniEntry = aniEntries?.Entries.FirstOrDefault(x => x.Id == entry.Id);
+                            if (aniEntry is not null)
+                            {
+                                if (entry.CurrentChapter > aniEntry.Progress)
+                                    AniListService.QueueProgressUpdate(entry.MangaId, entry.CurrentChapter);
+                                
+                                await db.UpdateAsync(entry);
+                                await ApiClient.UpdateProgressAsync(entry);
+                            }
+                            else
+                            {
+                                if (entry.CurrentChapter > 0)
+                                    AniListService.QueueProgressUpdate(entry.MangaId, entry.CurrentChapter);
+                            }
+                        }
+                        
+                    }
                 }
             }
             else
@@ -138,6 +176,8 @@ public partial class Library
                 mangaDetailsList = await db.Table<LibraryEntry>().ToListAsync();
                 Log.Info("[Library] Local database cached.");
             }
+            
+            
 
             manualRefresh = false;
             if (mangaList is null)
@@ -145,6 +185,7 @@ public partial class Library
                 Log.Error("[Library] Boot MangaList returned null");
                 Globals.RaiseError("Fatal Error loading library: MangaList returned null");
                 PrepareLabel.Text = "Error loading library.";
+                await db.CloseAsync();
                 return;
             }
 
@@ -153,6 +194,7 @@ public partial class Library
                 Log.Error("[Library] Boot LibraryDetailsList returned null");
                 Globals.RaiseError("Fatal Error loading library: LibraryDetailsList returned null");
                 PrepareLabel.Text = "Error loading library.";
+                await db.CloseAsync();
                 return;
             }
 
@@ -232,6 +274,8 @@ public partial class Library
                 PrepareLabel.IsVisible = true;
                 Log.Info("[Library] No manga available.");
             }
+            
+            await db.CloseAsync();
         }
         catch (Exception ex)
         {
@@ -278,7 +322,7 @@ public partial class Library
         var chapterLabel = new Label
         {
             Text = chapterText,
-            Style = Globals.StyleFor("MangaText", typeof(Label)),
+            Style = Globals.StyleFor("InfoSmall", typeof(Label)),
             InputTransparent = true,
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.End,
@@ -330,7 +374,6 @@ public partial class Library
             LineBreakMode = LineBreakMode.TailTruncation,
             MaxLines = 2,
             InputTransparent = true,
-            Style = Globals.StyleFor("MangaText", typeof(Label)),
             HorizontalOptions = LayoutOptions.Fill,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalOptions = LayoutOptions.Start,
@@ -342,7 +385,7 @@ public partial class Library
         {
             Text = chapterText,
             InputTransparent = true,
-            Style = Globals.StyleFor("MangaText", typeof(Label)),
+            Style = Globals.StyleFor("InfoSmall", typeof(Label)),
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.End,
         };

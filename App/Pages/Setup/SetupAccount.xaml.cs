@@ -122,15 +122,12 @@ public partial class SetupAccount
                     if (result)
                     {
                         Log.Info("[SetupAccount] Registration successful");
-                        var aniListToken = await SecStorage.GetAniListTokenAsync();
-                        if (string.IsNullOrEmpty(aniListToken))
-                            Globals.SetPage(new Library());
-                        
                         Globals.PushPage(new SetupAniList());
                     }
                     else
                     {
                         Log.Info("[SetupAccount] Registration failed");
+                        Globals.RaiseError("Registration failed");
                     }
                 }
                 else

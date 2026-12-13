@@ -122,7 +122,7 @@ public class RegisterCode
 
 // --- API REQUESTS & RESPONSES ---
 
-public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
+public record LoginResponse(int id, string AccessToken, string RefreshToken, int ExpiresIn);
 public record RegisterRequest(string Username, string Password, string InviteCode);
 public record LoginRequest(string Username, string Password);
 public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);

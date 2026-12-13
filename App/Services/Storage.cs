@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace RakuHon;
 
 /// <summary>
@@ -8,6 +10,7 @@ public static class Storage
     private static string MangaDirectory => Path.Combine(FileSystem.AppDataDirectory, "manga");
     private static string MangaPreviewDirectory => Path.Combine(FileSystem.AppDataDirectory, "previews");
     private static string MangaBannerDirectory => Path.Combine(FileSystem.AppDataDirectory, "banners");
+    private static string MangaReadingDirectory => Path.Combine(FileSystem.AppDataDirectory, "reading");
     
     
     static Storage()
@@ -15,6 +18,7 @@ public static class Storage
         if (!Directory.Exists(MangaDirectory)) Directory.CreateDirectory(MangaDirectory);
         if (!Directory.Exists(MangaPreviewDirectory)) Directory.CreateDirectory(MangaPreviewDirectory);
         if (!Directory.Exists(MangaBannerDirectory)) Directory.CreateDirectory(MangaBannerDirectory);
+        if (!Directory.Exists(MangaReadingDirectory)) Directory.CreateDirectory(MangaReadingDirectory);
     }
 
     /// <summary>
@@ -44,9 +48,10 @@ public static class Storage
     /// <param name="mangaId">The unique identifier of the manga.</param>
     /// <param name="chapter">The chapter number.</param>
     /// <return>The full path to the cached manga chapter reading directory.</return>
-    private static string GetMangaReadingPath(int mangaId, float chapter)
+    private static string GetMangaReadingPath(int mangaId)
     {
-        return Path.Combine(FileSystem.CacheDirectory, mangaId.ToString(), chapter.ToString());
+        
+        return Path.Combine(MangaReadingDirectory, mangaId.ToString());
     }
 
     /// <summary>
@@ -81,21 +86,19 @@ public static class Storage
     }
 
     /// <summary>
-    /// Determines whether a downloaded file exists for the specified manga chapter.
+    /// Gets the stored manga file entries available for the specified manga.
     /// </summary>
     /// <param name="mangaId">The unique identifier of the manga.</param>
-    /// <param name="chapter">The chapter number to check.</param>
-    /// <return>A task that resolves to true if the chapter file exists; otherwise, false.</return>
-    public static async Task<bool> HasChapter(int mangaId, int chapter)
+    /// <return>A task that resolves to the list of available stored manga files.</return>
+    public static async Task<List<MangaFile>> GetAvailableFiles(int mangaId)
     {
         var db = await Database.GetConnectionAsync();
         
-        var file = await db.Table<MangaFile>()
-            .Where(x => x.MangaId == mangaId && x.ChapterNumber == chapter).FirstOrDefaultAsync();
+        var files = await db.Table<MangaFile>().Where(x => x.MangaId == mangaId).ToListAsync();
+        await db.CloseAsync();
         
-        return File.Exists(file.FilePath);
+        return files;
     }
-    
 
     /// <summary>
     /// Downloads the specified manga chapter if it is not already available locally, stores it in the chapter cache, and records its file path in the database.
@@ -103,14 +106,14 @@ public static class Storage
     /// <param name="mangaId">The unique identifier of the manga.</param>
     /// <param name="chapter">The chapter number to download.</param>
     /// <return>The local file path of the downloaded or existing chapter file, or null if the download fails.</return>
-    public static async Task<string?> DownloadChapterAsync(int mangaId, int chapter)
+    public static async Task<string?> TryGetChapterAsync(int mangaId, int chapter)
     {
         var finalPath = GetMangaFilePath(mangaId, chapter);
         var db = await Database.GetConnectionAsync();
         bool fileRedownload = false;
         
         var checkManga = await db.Table<MangaFile>()
-            .Where(f => f.MangaId == mangaId && f.ChapterNumber == chapter)
+            .Where(f => f.MangaId == mangaId && Math.Abs(f.ChapterNumber - chapter) < 0.000001)
             .FirstOrDefaultAsync();
         
         if (checkManga != null && !string.IsNullOrEmpty(checkManga.FilePath))
@@ -130,6 +133,15 @@ public static class Storage
 
         if (!fileRedownload)
         {
+            if (checkManga != null)
+            {
+                checkManga.LastModified = DateTime.UtcNow;
+                checkManga.FilePath = finalPath;
+                await db.UpdateAsync(checkManga);
+                await db.CloseAsync();
+                return finalPath;
+            }
+            
             var mangaFile = new MangaFile
             {
                 MangaId = mangaId,
@@ -139,6 +151,7 @@ public static class Storage
             };
         
             await db.InsertOrReplaceAsync(mangaFile);
+            await db.CloseAsync();
         }
         
         return finalPath;
@@ -258,105 +271,40 @@ public static class Storage
     /// <param name="mangaId">The unique identifier of the manga whose chapter cache should be synchronized.</param>
     /// <param name="reverse">A value indicating whether chapters should be evaluated in descending chapter order.</param>
     /// <return>A task that represents the asynchronous cache synchronization operation.</return>
-    public static async Task KeepChapterCacheInSync(int mangaId, bool reverse)
+    private static async Task KeepChapterCacheInSync(int mangaId, bool reverse = false)
     {
         Restart:
         var chaptersToKeep = SettingsService.ChapterSize;
         
-        var chaptersOnDisk = Directory.GetFiles(GetMangaPath(mangaId), "*.cbz", SearchOption.AllDirectories);
+        var chaptersOnDisk = Directory.GetFiles(GetMangaPath(mangaId), "*.cbz", SearchOption.AllDirectories).ToList();
+        
+        if (chaptersOnDisk.Count == 0) return;
+        
+        if (chaptersOnDisk.Count <= chaptersToKeep) return;
+
+        if (reverse) chaptersOnDisk.Reverse();
         
         var db = await Database.GetConnectionAsync();
-        
-        List<MangaFile> checkManga;
-
-        if (reverse)
-        {
-            checkManga = await db.Table<MangaFile>()
-                .Where(f => f.MangaId == mangaId)
-                .OrderByDescending(f => f.ChapterNumber)
-                .ToListAsync();
-        }
-        else
-        {
-            checkManga = await db.Table<MangaFile>()
-                .Where(f => f.MangaId == mangaId)
-                .OrderBy(f => f.ChapterNumber)
-                .ToListAsync();
-        }
-        
-        // Edgecases
-        if (checkManga == null || checkManga.Count == 0)
-        {
-            if (chaptersOnDisk.Length == 0) return; // Does not exist at all.
-            
-            // Manga does not exist in DB, but on disk. Need to readd them into the DB first, then continue normally.
-            await RefreshDBFiles(mangaId);
-            goto Restart;
-        }
-        
-        // Check if manga and disk have the same amount of chapters.
-        if (chaptersOnDisk.Length != checkManga.Count)
-        {
-            // No they don't, so we need to refresh the DB files.
-            await RefreshDBFiles(mangaId);
-            goto Restart;
-        }
-        
-        // Check if manga has more chapters than we want to keep.
-        if (checkManga.Count <= chaptersToKeep) return;
         
         // Delete what is out of ChapterSize limits.
-        while (checkManga.Count > chaptersToKeep)
+        foreach (var s in chaptersOnDisk.ToList())
         {
-            var chapter = checkManga.First();
-            string cbzPath;
-
-            cbzPath = !string.IsNullOrEmpty(chapter.FilePath) ? chapter.FilePath : GetMangaFilePath(mangaId, chapter.ChapterNumber);
-        
-            var extractedPath = GetMangaReadingPath(mangaId, chapter.ChapterNumber);
-        
-            if (File.Exists(cbzPath)) File.Delete(cbzPath);
-
-            if (Directory.Exists(extractedPath)) Directory.Delete(extractedPath, recursive: true);
+            if (chaptersOnDisk.Count <= chaptersToKeep) break;
             
-            await db.DeleteAsync(chapter);
-            checkManga.Remove(chapter);
+            var chapter = GetChapterNumberFromPath(s);
+        
+            File.Delete(s);
+
+            var dbFile = await db.Table<MangaFile>().Where(f => f.MangaId == mangaId && Math.Abs(f.ChapterNumber - chapter) < 0.001)
+                .FirstOrDefaultAsync();
+            
+            dbFile.FilePath = string.Empty;
+
+            await db.UpdateAsync(dbFile);
+
+            chaptersOnDisk.Remove(s);
         }
+        
+        await db.CloseAsync();
     }
-
-    /// <summary>
-    /// Rebuilds the database records for downloaded chapter files of the specified manga based on the files currently stored on disk.
-    /// </summary>
-    /// <param name="mangaId">The unique identifier of the manga whose stored chapter file records should be refreshed.</param>
-    /// <return>A task that represents the asynchronous refresh operation.</return>
-    private static async Task RefreshDBFiles(int mangaId)
-    {
-        var db = await Database.GetConnectionAsync();
-        
-        // Nuke the DB for this manga
-        await db.Table<MangaFile>().Where(f => f.MangaId == mangaId).DeleteAsync();
-        
-        var chaptersOnDisk = Directory.GetFiles(GetMangaPath(mangaId), "*.cbz", SearchOption.AllDirectories);
-
-        foreach (var item in chaptersOnDisk)
-        {
-            var chapter = GetChapterNumberFromPath(item);
-            
-            if (chapter != -1)
-            {
-                await db.InsertAsync(new MangaFile
-                {
-                    MangaId = mangaId,
-                    ChapterNumber = chapter,
-                    FilePath = item,
-                    LastModified = DateTime.Now
-                });
-            }
-            else
-            {
-                // Remove broken file from disk
-                File.Delete(item);
-            }
-        }
-    } 
 }

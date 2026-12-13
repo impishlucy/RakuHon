@@ -29,8 +29,7 @@ public partial class AppShell
             Routing.RegisterRoute(nameof(Library), typeof(Library));
             Routing.RegisterRoute(nameof(MangaDetails), typeof(MangaDetails));
             Routing.RegisterRoute(nameof(Settings), typeof(Settings));
-            Routing.RegisterRoute(nameof(ModernReader), typeof(ModernReader));
-            Routing.RegisterRoute(nameof(LightReader), typeof(LightReader));
+            Routing.RegisterRoute(nameof(MangaReader), typeof(MangaReader));
 
             // Listen to Events.
             Globals.Error += ShowErrorToast;
@@ -50,24 +49,13 @@ public partial class AppShell
         {
             Log.Info("[Boot] App start");
 
-            if (string.IsNullOrEmpty(SettingsService.UserName))
+            if (string.IsNullOrEmpty(SettingsService.UserName) || SettingsService.UserID == -1)
             {
-                Log.Info("[Boot] opening db");
-                var db = await Database.GetConnectionAsync();
-                var dbUser = await db.Table<User>().FirstOrDefaultAsync();
-                Log.Info($"[Boot] dbUser = {(dbUser is null ? "null" : dbUser.Username)}");
-
-                if (dbUser is null || string.IsNullOrEmpty(dbUser.Username))
-                {
-                    Log.Info("[Boot] no user -> logout + setup");
-                    Globals.LogoutUser();
-                    Globals.SetPage(new SetupStyle());
-                    return;
-                }
-
-                SettingsService.UserName = dbUser.Username;
+                Globals.LogoutUser();
+                Globals.SetPage(new SetupStyle());
+                return;
             }
-
+            
             if (SettingsService.Theme == AppTheme.Unspecified)
             {
                 Log.Info("[Boot] theme unspecified -> setup");

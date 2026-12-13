@@ -31,6 +31,15 @@ public static class SettingsService
         get => Preferences.Get("username", "");
         set => Preferences.Set("username", value);
     }
+    
+    /// <summary>
+    /// Gets or sets the saved user name used for authentication and automatic sign-in.
+    /// </summary>
+    public static int UserID
+    {
+        get => Preferences.Get("userid", -1);
+        set => Preferences.Set("userid", value);
+    }
 
     /// <summary>
     /// Gets or sets the number of chapters to keep in the local chapter cache.

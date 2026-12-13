@@ -15,12 +15,6 @@ public class User
 
     [MaxLength(50)]
     public string Username { get; set; } = string.Empty;
-
-    [MaxLength(255)]
-    public string PasswordHash { get; set; } = string.Empty;
-
-    public DateTime CreatedAt { get; set; }
-    public DateTime LastLoginAt { get; set; }
 }
 
 /// <summary>
@@ -75,14 +69,14 @@ public class LibraryEntry
     public int MangaId { get; set; }
 
     public float CurrentChapter { get; set; }
-    public float CurrentPage { get; set; }
+    public int CurrentPage { get; set; }
 
     public float Score { get; set; } = 0;
 
     public AniObject.MediaEntryStatus Status { get; set; }
 
-    public DateTime StartedAt { get; set; }
-    public DateTime LastReadAt { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? LastReadAt { get; set; }
 }
 
 /// <summary>
@@ -120,10 +114,10 @@ public class RegisterCode
 
 // --- API REQUESTS & RESPONSES ---
 
-public record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
+public record LoginResponse(int Id, string AccessToken, string RefreshToken, int ExpiresIn);
 public record RegisterRequest(string Username, string Password, string InviteCode);
 public record LoginRequest(string Username, string Password);
-public record LibraryEntryRequest(int CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, int? Score);
+public record LibraryEntryRequest(float CurrentChapter, int CurrentPage, AniObject.MediaEntryStatus Status, float? Score);
 
 public record ErrorRetryResponse(string Error, int RetryAfter);
 public record MessageResponse(string Message);

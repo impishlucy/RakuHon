@@ -64,4 +64,13 @@ public static class Database
         await connection.CreateTableAsync<LibraryEntry>();
         await connection.CreateTableAsync<MangaFile>();
     }
+    
+    public static async Task DeleteAllTablesAsync()
+    {
+        var connection = await GetConnectionAsync();
+        await connection.DropTableAsync<User>();
+        await connection.DropTableAsync<Manga>();
+        await connection.DropTableAsync<LibraryEntry>();
+        await connection.DropTableAsync<MangaFile>();
+    }
 }

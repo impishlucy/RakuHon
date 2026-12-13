@@ -86,7 +86,7 @@ public static class AniListService
     /// </summary>
     /// <param name="mangaId">The AniList media identifier for the manga to update.</param>
     /// <param name="progress">The reading progress value to push to AniList.</param>
-    public static void QueueProgressUpdate(int mangaId, int progress)
+    public static void QueueProgressUpdate(int mangaId, float progress)
         => Enqueue(Priorities.Progress, () => PushProgressWithRetryAsync(mangaId, progress, 1));
 
 
@@ -100,11 +100,10 @@ public static class AniListService
     /// Synchronizes the local library with the user's AniList library entries.
     /// </summary>
     /// <return>A task that represents the asynchronous synchronization operation.</return>
-    public static async Task SyncLibraryFromAniListAsync()
+    private static async Task SyncLibraryFromAniListAsync()
     {
         try
         {
-            
             var anilistEntries = await FetchUserLibraryAsync(Priorities.Sync);
             if (anilistEntries == null) return;
 
@@ -114,6 +113,7 @@ public static class AniListService
             {
                 var existing = await db.Table<LibraryEntry>()
                     .Where(e => e.MangaId == anilistEntry.Id)
+                    .Where(e => e.UserId == SettingsService.UserID)
                     .FirstOrDefaultAsync();
 
                 if (existing == null)
@@ -121,16 +121,17 @@ public static class AniListService
                     // New entry from AniList
                     var newEntry = new LibraryEntry
                     {
-                        UserId = 1, // Local user ID
+                        UserId = SettingsService.UserID, // Local user ID
                         MangaId = anilistEntry.Id,
                         CurrentChapter = anilistEntry.Progress,
                         CurrentPage = 0,
                         Score = anilistEntry.Score,
                         Status = anilistEntry.Status,
-                        StartedAt = DateTime.UtcNow,
-                        LastReadAt = DateTime.UtcNow
+                        StartedAt = anilistEntry.StartDate.ToDateTime(),
+                        LastReadAt = null
                     };
                     await db.InsertAsync(newEntry);
+                    await ApiClient.UpdateProgressAsync(newEntry);
                 }
                 else
                 {
@@ -138,11 +139,14 @@ public static class AniListService
                     if (anilistEntry.Progress > existing.CurrentChapter)
                     {
                         existing.CurrentChapter = anilistEntry.Progress;
-                        existing.LastReadAt = DateTime.UtcNow;
+                        existing.Status = anilistEntry.Status;
+                        
                         await db.UpdateAsync(existing);
+                        await ApiClient.UpdateProgressAsync(existing);
                     }
                 }
             }
+            await db.CloseAsync();
         }
         catch (Exception ex)
         {
@@ -421,7 +425,7 @@ public static class AniListService
     /// <param name="mediaId">The AniList media identifier for the manga entry to update.</param>
     /// <param name="progress">The chapter progress value to save.</param>
     /// <return>A task that represents the asynchronous save operation.</return>
-    private static async Task SaveProgressToAniListAsync(int mediaId, int progress)
+    private static async Task SaveProgressToAniListAsync(int mediaId, float progress)
     {
         var client = await GetClientCoreAsync();
         if (client == null)
@@ -432,7 +436,7 @@ public static class AniListService
 
         var mutation = new MediaEntryMutation
         {
-            Progress = progress
+            Progress = (int)progress
         };
 
         await client.SaveMediaEntryAsync(mediaId, mutation);
@@ -446,7 +450,7 @@ public static class AniListService
     /// <param name="progress">The reading progress value to push to AniList.</param>
     /// <param name="attempt">The current retry attempt number.</param>
     /// <return>A task that represents the asynchronous progress update operation.</return>
-    private static async Task PushProgressWithRetryAsync(int mangaId, int progress, int attempt)
+    private static async Task PushProgressWithRetryAsync(int mangaId, float progress, int attempt)
     {
         try
         {
